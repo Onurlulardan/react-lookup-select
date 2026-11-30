@@ -1,12 +1,13 @@
 import React from 'react';
 import { canSelectRow, getPageSelection } from '../internal/core';
 import { ColumnDef, ValueMapper, SelectMode } from '../internal/types';
+import { getRowKeys, isNestedControl, useRowNavigation } from '../hooks/useAccessibility';
 
 /**
  * Grid component - Simple table + column render
  */
 
-interface GridProps<T> {
+export interface GridProps<T> {
   data: T[];
   columns: ColumnDef<T>[];
   mode: SelectMode;
@@ -24,6 +25,9 @@ interface GridProps<T> {
   onRetry?: () => void;
   className?: string;
   style?: React.CSSProperties;
+  selectAllLabel?: string;
+  selectRowLabel?: (text: string) => string;
+  sortColumnLabel?: (title: string) => string;
 }
 
 export function Grid<T>({
@@ -44,7 +48,14 @@ export function Grid<T>({
   onRetry,
   className,
   style,
+  selectAllLabel = 'Select all',
+  selectRowLabel = (text) => `Select ${text}`,
+  sortColumnLabel = (title) => `Sort by ${title}`,
 }: GridProps<T>) {
+  const isEligible = (row: T) => canSelectRow(row, mapper, selectableRow);
+  const keys = getRowKeys(data, (row) => mapper.getId(row));
+  const enabled = data.map((row) => isRowSelected(row) || isEligible(row));
+  const navigation = useRowNavigation(data, keys, enabled);
   const handleSort = (columnKey: string) => {
     if (!onSort) return;
 
@@ -73,7 +84,7 @@ export function Grid<T>({
   if (loading) {
     return (
       <div className={`lookup-select__grid ${className || ''}`} style={style}>
-        <table className="lookup-select__table">
+        <table className="lookup-select__table" aria-hidden="true">
           <thead>
             <tr>
               {mode === 'multiple' && (
@@ -136,19 +147,18 @@ export function Grid<T>({
     );
   }
 
-  const isEligible = (row: T) => canSelectRow(row, mapper, selectableRow);
   const pageSelection = mode === 'multiple'
     ? getPageSelection(data, (row) => mapper.getId(row), isEligible, isRowSelected)
     : undefined;
-  const rowOccurrences = new Map<string | number, number>();
 
   return (
     <div className={`lookup-select__grid ${className || ''}`} style={style}>
       <table
+        {...navigation.gridProps}
         className="lookup-select__table"
         role="grid"
         aria-label="Record list"
-        aria-rowcount={data.length}
+        aria-rowcount={data.length + 1}
         aria-multiselectable={mode === 'multiple'}
       >
         <thead className="lookup-select__table-head">
@@ -166,7 +176,7 @@ export function Grid<T>({
                     }}
                     onChange={onPageToggle}
 
-                    aria-label="Select all"
+                    aria-label={selectAllLabel}
                   />
                 </div>
               </th>
@@ -182,14 +192,18 @@ export function Grid<T>({
                 }
                 className="lookup-select__table-header"
                 style={{ width: column.width }}
+                scope="col"
+                aria-sort={currentSort?.sortBy === String(column.key)
+                  ? currentSort?.sortDir === 'desc' ? 'descending' : 'ascending'
+                  : undefined}
               >
                 <div className="lookup-select__table-header-content">
                   {column.title}
-                  {column.sortable && (
+                  {column.sortable && onSort && (
                     <button
                       type="button"
                       className="lookup-select__sort-button"
-                      aria-label={`Sort by ${column.title} column`}
+                      aria-label={sortColumnLabel(column.title)}
                       onClick={() => handleSort(String(column.key))}
                     >
                       {getSortIcon(String(column.key))}
@@ -204,46 +218,37 @@ export function Grid<T>({
         <tbody className="lookup-select__table-body">
           {data.map((row, rowIndex) => {
             const rowId = mapper.getId(row);
-            const occurrence = rowOccurrences.get(rowId) ?? 0;
-            rowOccurrences.set(rowId, occurrence + 1);
             const selected = isRowSelected(row);
-            const disabled = !selected && !isEligible(row);
+            const disabled = !enabled[rowIndex];
 
             return (
               <tr
-                key={`${typeof rowId}:${rowId}:${occurrence}`}
+                key={keys[rowIndex]}
+                {...navigation.rowProps(rowIndex, onRowToggle)}
+                aria-selected={selected}
+                aria-disabled={disabled || undefined}
                 className={`
                   lookup-select__table-row
                   ${selected ? 'lookup-select__table-row--selected' : ''}
                   ${disabled ? 'lookup-select__table-row--disabled' : ''}
                 `}
-                onClick={disabled ? undefined : () => {
+                onClick={disabled ? undefined : (event) => {
+                  if (isNestedControl(event)) return;
                   onRowClick?.(row);
                   onRowToggle(row);
                 }}
-                role={disabled ? undefined : 'button'}
-                tabIndex={disabled ? undefined : 0}
-                onKeyDown={(e) => {
-                  if (disabled || e.target !== e.currentTarget || e.ctrlKey || e.metaKey) return;
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    onRowToggle(row);
-                  }
-                }}
-                aria-label={
-                  disabled ? undefined : `Select ${mapper.getText(row)} row`
-                }
               >
                 {/* Checkbox cell for multiple mode */}
                 {mode === 'multiple' && (
-                  <td className="lookup-select__table-cell lookup-select__table-cell--checkbox">
+                  <td role="gridcell" className="lookup-select__table-cell lookup-select__table-cell--checkbox">
                     <div className="lookup-select__checkbox" onClick={(e) => e.stopPropagation()}>
                       <input
                         type="checkbox"
                         checked={selected}
                         onChange={() => onRowToggle(row)}
                         disabled={disabled}
-                        aria-label={`Select ${mapper.getText(row)}`}
+                        tabIndex={-1}
+                        aria-label={selectRowLabel(mapper.getText(row))}
                       />
                     </div>
                   </td>
@@ -262,7 +267,7 @@ export function Grid<T>({
                   }
 
                   return (
-                    <td key={cellKey} className="lookup-select__table-cell">
+                    <td key={cellKey} role="gridcell" className="lookup-select__table-cell">
                       {cellContent}
                     </td>
                   );

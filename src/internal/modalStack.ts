@@ -88,7 +88,9 @@ export function registerDialog(entry: DialogEntry) {
 
   const handleKey = (event: KeyboardEvent) => {
     if (!isTop() || event.defaultPrevented || event.isComposing) return;
-    const target = event.target === document ? document.activeElement : event.target as Node;
+    const target = event.target === document || event.target === document.defaultView
+      ? document.activeElement
+      : event.target as Node;
     if (event.key === 'Escape') {
       if (!event.repeat && ownsFocus(entry, target)) {
         event.preventDefault();

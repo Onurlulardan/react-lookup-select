@@ -57,15 +57,15 @@ function CustomTrigger({
 
   useCommitEffect(() => {
     if (!opener) return;
-    const attributes = [
+    const attributes: [string, string | undefined][] = [
       ['aria-haspopup', 'dialog'],
       ['aria-expanded', String(isOpen)],
-      ['aria-controls', isOpen ? dialogId : undefined],
-    ] as const;
+    ];
+    if (dialogId) attributes.push(['aria-controls', isOpen ? dialogId : undefined]);
     const previous = attributes.map(([name]) => opener.getAttribute(name));
     attributes.forEach(([name, value]) => {
       if (value !== undefined) opener.setAttribute(name, value);
-      else if (name === 'aria-controls' && dialogId) opener.removeAttribute(name);
+      else opener.removeAttribute(name);
     });
     return () => attributes.forEach(([name], index) => {
       const value = previous[index];

@@ -25,7 +25,10 @@ function CustomModalContent({ isOpen, onConfirm, selection, status, children }: 
   const [active, setActive] = React.useState(false);
   useCommitEffect(() => {
     const content = ref.current;
-    if (!isOpen || !content) return;
+    if (!isOpen || !content) {
+      setActive(false);
+      return;
+    }
     const document = content.ownerDocument;
     const window = document.defaultView;
     const dialogSelector = '[role="dialog"], [role="alertdialog"], dialog';
@@ -37,6 +40,7 @@ function CustomModalContent({ isOpen, onConfirm, selection, status, children }: 
       setActive(Boolean(focused && typeof focused.closest === 'function' &&
         scope.contains(focused) &&
         (!scope.matches(dialogSelector) || focused.closest(dialogSelector) === scope) &&
+        focused.getClientRects().length > 0 &&
         !focused.closest('[inert], [hidden], [aria-hidden="true"]') && !hasActiveDialog(document)));
     };
     const sync = () => update(document.activeElement);
@@ -53,7 +57,7 @@ function CustomModalContent({ isOpen, onConfirm, selection, status, children }: 
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ['inert', 'hidden', 'aria-hidden'],
+      attributeFilter: ['inert', 'hidden', 'aria-hidden', 'class', 'style'],
     });
     sync();
     return () => {

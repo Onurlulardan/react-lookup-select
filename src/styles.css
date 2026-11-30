@@ -388,7 +388,7 @@
 
 .lookup-select__search-input {
   width: 100%;
-  padding: 12px 16px;
+  padding: 12px calc(var(--lookup-select-spacing) * 6) 12px 16px;
   border: 1px solid var(--lookup-select-color-border);
   border-radius: var(--lookup-select-border-radius);
   font-size: var(--lookup-select-font-size);
@@ -412,6 +412,18 @@
   transform: translateY(-50%);
   color: #6b7280;
   pointer-events: none;
+}
+
+.lookup-select__search-clear {
+  position: absolute;
+  top: 50%;
+  right: calc(var(--lookup-select-spacing) * 2);
+  transform: translateY(-50%);
+  border: 0;
+  background: none;
+  color: var(--lookup-select-color-text-secondary);
+  font: inherit;
+  cursor: pointer;
 }
 
 /* === MODAL CONTENT === */

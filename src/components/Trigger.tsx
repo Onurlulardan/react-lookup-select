@@ -23,6 +23,9 @@ interface TriggerProps<T> {
   triggerRef?: (node: HTMLElement | null) => void;
   dialogId?: string;
   clearLabel?: string;
+  tagClassName?: string;
+  tagStyle?: React.CSSProperties;
+  removeTagLabel?: (text: string) => string;
 }
 
 const customButtonSelector = 'button:not([data-lookup-select-fallback])';
@@ -150,6 +153,9 @@ export function Trigger<T>({
   triggerRef,
   dialogId,
   clearLabel = 'Clear selection',
+  tagClassName,
+  tagStyle,
+  removeTagLabel = (text) => `Remove ${text}`,
 }: TriggerProps<T>) {
   const selectedValue =
     mode === 'single' ? selectedItems[0] ?? null : selectedItems;
@@ -202,7 +208,8 @@ export function Trigger<T>({
             {selectedItems.slice(0, 3).map((item) => (
               <span
                 key={JSON.stringify(mapper.getId(item))}
-                className="lookup-select__tag"
+                className={`lookup-select__tag ${tagClassName ?? ''}`}
+                style={tagStyle}
               >
                 {mapper.getText(item)}
                 <button
@@ -212,14 +219,14 @@ export function Trigger<T>({
                     e.stopPropagation();
                     onRemoveTag?.(item);
                   }}
-                  aria-label={`Remove ${mapper.getText(item)}`}
+                  aria-label={removeTagLabel(mapper.getText(item))}
                 >
                   ×
                 </button>
               </span>
             ))}
             {selectedItems.length > 3 && (
-              <span className="lookup-select__tag lookup-select__tag--more">
+              <span className={`lookup-select__tag lookup-select__tag--more ${tagClassName ?? ''}`} style={tagStyle}>
                 +{selectedItems.length - 3} more
               </span>
             )}

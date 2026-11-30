@@ -1,5 +1,5 @@
 import React from 'react';
-import { LookupSelectProps, QueryState } from '../internal/types';
+import type { LookupSelectProps, QueryState, ReturnShape, SelectMode } from '../internal/types';
 import { useCommitEffect, useLookupSelectState } from '../internal/state';
 import { isConfirmShortcut } from '../hooks/useAccessibility';
 import { hasActiveDialog } from '../internal/modalStack';
@@ -8,7 +8,7 @@ import { Modal, ModalAnnouncements, SearchInput, ModalFooter } from './Modal';
 import { Grid } from './Grid';
 import { VirtualGrid } from './VirtualGrid';
 import { Pagination } from './Pagination';
-import { createQueryState } from '../internal/core';
+import { createQueryState, sortRows } from '../internal/core';
 
 function normalizePageSize(size: number): number | undefined {
   return Number.isFinite(size) && size >= 1 ? Math.trunc(size) : undefined;
@@ -87,7 +87,9 @@ function CustomModalContent({ isOpen, onConfirm, selection, status, children }: 
 /**
  * LookupSelect - Headless React lookup select component with modal and grid
  */
-export function LookupSelect<T = any>(props: LookupSelectProps<T>) {
+export function LookupSelect<
+  T, M extends SelectMode = 'single', S extends ReturnShape = 'id-text', R = unknown,
+>(props: LookupSelectProps<T, M, S, R>) {
   const rootRef = React.useRef<HTMLDivElement>(null);
   const triggerRef = React.useRef<HTMLElement | null>(null);
   const setTriggerRef = React.useCallback((element: HTMLElement | null) => {
@@ -106,6 +108,7 @@ export function LookupSelect<T = any>(props: LookupSelectProps<T>) {
     renderTrigger,
     renderModal,
     renderGrid,
+    renderHeader,
     renderFooter,
     renderSearch,
     renderPagination,
@@ -149,7 +152,7 @@ export function LookupSelect<T = any>(props: LookupSelectProps<T>) {
     isRowSelected,
     confirmSelection,
     cancelSelection,
-  } = useLookupSelectState(props, sourceResult?.rows);
+  } = useLookupSelectState<T, M, S, R>(props, sourceResult?.rows);
 
   // i18n defaults - comprehensive multilingual support
   const texts = {
@@ -163,6 +166,7 @@ export function LookupSelect<T = any>(props: LookupSelectProps<T>) {
     errorPrefix: 'Error:',
     selectedCount: (n: number) => `${n} selected`,
     clearText: 'Clear',
+    clearFilters: 'Clear filters',
     selectAllLabel: 'Select all',
     selectRowLabel: (rowText: string) => `Select ${rowText} option`,
     sortColumnLabel: (columnTitle: string) => `Sort by ${columnTitle} column`,
@@ -171,8 +175,15 @@ export function LookupSelect<T = any>(props: LookupSelectProps<T>) {
       `Page ${current} / ${total}`,
     totalRecords: (total: number) => `${total} records`,
     searchResults: (count: number) => `${count} results found`,
+    retryText: 'Retry',
+    loadErrorText: 'Error occurred while loading data',
+    noSelectionText: 'No selection',
+    searchLabel: 'Search records',
+    gridLabel: 'Record list',
+    removeTagLabel: (text: string) => `Remove ${text}`,
     ...i18n,
   };
+  const title = modalTitle || texts.modalTitle;
 
   const minimumPageSize = dataSource && virtualization
     ? normalizePageSize(Math.ceil(virtualContainerHeight / virtualRowHeight) * 5) ?? 1
@@ -293,7 +304,7 @@ export function LookupSelect<T = any>(props: LookupSelectProps<T>) {
           attempt,
           rows: [],
           total: previous?.source === dataSource ? previous.total : 0,
-          error: err instanceof Error ? err.message || err.name : 'Error occurred while loading data',
+          error: err instanceof Error ? err.message || err.name : '',
         }));
       }
     };
@@ -304,27 +315,45 @@ export function LookupSelect<T = any>(props: LookupSelectProps<T>) {
   }, [dataSource, modalOpen, query, attempt, updateQuery]);
 
   const loading = Boolean(dataSource && modalOpen && !currentResult);
-  const error = dataSource && modalOpen ? currentResult?.error : undefined;
-  const currentData = React.useMemo(() => {
-    if (dataSource) return currentResult?.rows ?? [];
+  const error = dataSource && modalOpen && currentResult?.error !== undefined
+    ? currentResult.error || texts.loadErrorText
+    : undefined;
+  const { page: currentPage, pageSize: effectivePageSize, sortBy, sortDir } = query;
+  const localRows = React.useMemo(() => {
+    if (dataSource) return [];
     if (!data) return [];
-    if (!effectiveSearch) return data;
 
     const search = effectiveSearch.toLowerCase();
-    return data.filter((row) => columns.some((column) =>
+    const filtered = search ? data.filter((row) => columns.some((column) =>
       row[column.key as keyof T]?.toString().toLowerCase().includes(search)
-    ));
-  }, [dataSource, currentResult, data, effectiveSearch, columns]);
-  const totalCount = dataSource ? sourceResult?.total ?? 0 : currentData.length;
-  const { page: currentPage, pageSize: effectivePageSize, sortBy, sortDir } = query;
-  const totalPages = Math.ceil(totalCount / effectivePageSize);
+    )) : data;
+    const sortColumn = columns.find((column) => column.sortable && String(column.key) === sortBy);
+    return sortColumn && sortDir ? sortRows(filtered, sortColumn, sortDir) : filtered;
+  }, [dataSource, data, effectiveSearch, columns, sortBy, sortDir]);
+  // Preserve the unpaginated client grid unless a client pagination renderer is supplied.
+  const paginated = Boolean(dataSource || renderPagination);
+  const totalCount = dataSource ? sourceResult?.total ?? 0 : localRows.length;
+  const totalPages = paginated ? Math.ceil(totalCount / effectivePageSize) : Number(totalCount > 0);
+  const lastClientPage = Math.max(1, totalPages);
+  if (!dataSource && currentPage > lastClientPage) {
+    updateQuery({ page: lastClientPage }, query);
+  }
+  const currentData = React.useMemo(() => {
+    if (dataSource) return currentResult?.rows ?? [];
+    if (!paginated) return localRows;
+    const start = (currentPage - 1) * effectivePageSize;
+    return localRows.slice(start, start + effectivePageSize);
+  }, [dataSource, currentResult, localRows, paginated, currentPage, effectivePageSize]);
 
   const handlePageChange = (page: number) => {
     if (!Number.isFinite(page)) return;
     updateQuery({ page: Math.min(Math.max(1, Math.trunc(page)), Math.max(1, totalPages)) });
   };
-  const handleSortChange = (sortBy: string, sortDir: 'asc' | 'desc') =>
-    updateQuery({ sortBy, sortDir });
+  const handleSortChange = (sortBy: string, sortDir: 'asc' | 'desc') => {
+    if (dataSource || columns.some((column) => column.sortable && String(column.key) === sortBy)) {
+      updateQuery({ sortBy, sortDir });
+    }
+  };
   const handlePageSizeChange = (size: number) => {
     const requestedPageSize = normalizePageSize(size);
     if (requestedPageSize === undefined) return;
@@ -379,11 +408,19 @@ export function LookupSelect<T = any>(props: LookupSelectProps<T>) {
       loading,
       error,
       emptyText: texts.emptyText,
+      loadingText: texts.loadingText,
+      errorPrefix: texts.errorPrefix,
+      retryText: texts.retryText,
+      gridLabel: texts.gridLabel,
       onRetry: dataSource ? retry : undefined,
       className: classNames?.grid,
       style: styles?.grid,
+      rowClassName: classNames?.row,
+      rowStyle: styles?.row,
+      cellClassName: classNames?.cell,
+      cellStyle: styles?.cell,
       currentSort: { sortBy, sortDir },
-      onSort: dataSource ? handleSortChange : undefined,
+      onSort: handleSortChange,
       selectAllLabel: texts.selectAllLabel,
       selectRowLabel: texts.selectRowLabel,
       sortColumnLabel: texts.sortColumnLabel,
@@ -399,10 +436,41 @@ export function LookupSelect<T = any>(props: LookupSelectProps<T>) {
       : <Grid {...commonGridProps} />;
   };
 
+  const paginationProps = {
+    currentPage,
+    totalPages,
+    onPageChange: handlePageChange,
+    pageSize: effectivePageSize,
+    onPageSizeChange: paginated ? handlePageSizeChange : undefined,
+    totalCount,
+    loading,
+    query,
+    i18n: texts,
+  };
+
+  const header = renderHeader?.({
+    searchValue,
+    onSearchChange: handleSearchChange,
+    totalCount,
+    selectedCount: draftRows.length,
+    onClearAll: clearSelections,
+    title,
+    onClose: cancelSelection,
+    loading,
+    query,
+    i18n: texts,
+  });
+
   // Custom render prop helpers
   const renderModalContent = () => {
-    // Default modal content
-    const defaultContent = (
+    const customFooter = renderFooter?.({
+      ...paginationProps,
+      selectedCount: draftRows.length,
+      onConfirm: confirmSelection,
+      onCancel: cancelSelection,
+      mode,
+    });
+    return (
       <>
         {/* Search Input */}
         {renderSearch ? (
@@ -412,12 +480,18 @@ export function LookupSelect<T = any>(props: LookupSelectProps<T>) {
             placeholder: texts.searchPlaceholder,
             loading,
             onClear: () => handleSearchChange(''),
+            clearLabel: texts.clearFilters,
+            label: texts.searchLabel,
+            query,
           })
         ) : (
           <SearchInput
             value={searchValue}
             onChange={handleSearchChange}
             placeholder={texts.searchPlaceholder}
+            label={texts.searchLabel}
+            clearLabel={texts.clearFilters}
+            onClear={() => handleSearchChange('')}
           />
         )}
 
@@ -439,13 +513,20 @@ export function LookupSelect<T = any>(props: LookupSelectProps<T>) {
                   ? virtualizationConfig
                   : undefined,
                 selectableRow: isEligible,
+                canToggleRow: (row) => isRowSelected(row) || isEligible(row),
+                onRetry: dataSource ? retry : undefined,
+                query,
+                totalCount,
+                i18n: texts,
+                classNames,
+                styles,
                 onSortChange: handleSortChange,
                 sortBy,
                 sortDir,
               })
             : renderGridComponent()}
 
-          {/* Pagination - only for server-side data */}
+          {/* The built-in controls are for remote data. Custom controls can page local data. */}
           {dataSource && !renderPagination && (
             <Pagination
               currentPage={currentPage}
@@ -455,41 +536,24 @@ export function LookupSelect<T = any>(props: LookupSelectProps<T>) {
               i18n={{
                 previousPage: i18n?.previousPage,
                 nextPage: i18n?.nextPage,
-                pageLabel: i18n?.paginationInfo
-                  ? (pageNum) => i18n.paginationInfo!(pageNum, totalPages)
-                  : undefined,
+                firstPage: i18n?.firstPage,
+                lastPage: i18n?.lastPage,
+                pageSizeLabel: i18n?.pageSize,
+                pageLabel: i18n?.paginationInfo && ((pageNum) => texts.paginationInfo(pageNum, totalPages)),
+                recordsInfo: i18n?.totalRecords && ((start, end, total) =>
+                  `${start}–${end} / ${texts.totalRecords(total)}`),
               }}
             />
           )}
 
-          {dataSource &&
-            renderPagination &&
-            renderPagination({
-              currentPage,
-              totalPages,
-              onPageChange: handlePageChange,
-              pageSize: effectivePageSize,
-              onPageSizeChange: handlePageSizeChange,
-              totalCount,
-              loading,
-            })}
+          {renderPagination?.(paginationProps)}
         </div>
 
         {/* Footer */}
         {renderFooter ? (
-          renderFooter({
-            selectedCount: draftRows.length,
-            totalCount,
-            onConfirm: confirmSelection,
-            onCancel: cancelSelection,
-            currentPage,
-            totalPages,
-            onPageChange: handlePageChange,
-            pageSize: effectivePageSize,
-            onPageSizeChange: dataSource ? handlePageSizeChange : undefined,
-            loading,
-            mode,
-          })
+          classNames?.footer || styles?.footer
+            ? <div className={classNames?.footer} style={styles?.footer}>{customFooter}</div>
+            : customFooter
         ) : (
           <ModalFooter
             onConfirm={confirmSelection}
@@ -497,12 +561,15 @@ export function LookupSelect<T = any>(props: LookupSelectProps<T>) {
             confirmText={texts.confirmText}
             cancelText={texts.cancelText}
             selectedCount={draftRows.length}
+            className={classNames?.footer}
+            style={styles?.footer}
+            formatSelectedCount={texts.selectedCount}
+            noSelectionText={i18n?.noSelectionText ?? i18n?.selectedCount?.(0) ?? texts.noSelectionText}
           />
         )}
       </>
     );
 
-    return defaultContent;
   };
 
   // Generate theme class names
@@ -562,6 +629,9 @@ export function LookupSelect<T = any>(props: LookupSelectProps<T>) {
         triggerRef={setTriggerRef}
         dialogId={renderModal ? undefined : dialogId}
         clearLabel={i18n?.clearText ?? 'Clear selection'}
+        tagClassName={classNames?.tag}
+        tagStyle={styles?.tag}
+        removeTagLabel={texts.removeTagLabel}
       />
 
       {renderModal ? (
@@ -579,7 +649,12 @@ export function LookupSelect<T = any>(props: LookupSelectProps<T>) {
               {renderModalContent()}
             </CustomModalContent>
           ),
-          title: modalTitle || texts.modalTitle,
+          header: header === undefined ? undefined
+            : <div className={`lookup-select__modal-header ${classNames?.header ?? ''}`} style={styles?.header}>{header}</div>,
+          title,
+          className: classNames?.modal,
+          style: styles?.modal,
+          i18n: texts,
           loading,
           error,
           query,
@@ -592,7 +667,10 @@ export function LookupSelect<T = any>(props: LookupSelectProps<T>) {
           onClose={cancelSelection}
           onConfirm={confirmSelection}
           id={dialogId}
-          title={modalTitle || texts.modalTitle}
+          title={title}
+          header={header}
+          headerClassName={classNames?.header}
+          headerStyle={styles?.header}
           className={classNames?.modal}
           style={styles?.modal}
           triggerRef={triggerRef}

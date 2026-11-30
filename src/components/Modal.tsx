@@ -22,6 +22,9 @@ interface ModalProps {
   themeClassName?: string;
   selectionAnnouncement?: string;
   statusAnnouncement?: string;
+  header?: React.ReactNode;
+  headerClassName?: string;
+  headerStyle?: React.CSSProperties;
 }
 
 export function Modal({
@@ -42,6 +45,9 @@ export function Modal({
   themeClassName,
   selectionAnnouncement = '',
   statusAnnouncement = '',
+  header,
+  headerClassName,
+  headerStyle,
 }: ModalProps) {
   const titleId = useId();
   const modalRef = useRef<HTMLDivElement>(null);
@@ -135,23 +141,27 @@ export function Modal({
         role="dialog"
         data-lookup-select-focus-scope=""
         aria-modal={active ? true : undefined}
-        aria-label={ariaLabel ?? (!title ? 'Select Record' : undefined)}
-        aria-labelledby={ariaLabelledBy ?? (!ariaLabel && title ? titleId : undefined)}
+        aria-label={ariaLabel ?? (header !== undefined || !title ? title || 'Select Record' : undefined)}
+        aria-labelledby={ariaLabelledBy ?? (!ariaLabel && header === undefined && title ? titleId : undefined)}
         aria-describedby={ariaDescribedBy}
         className={`lookup-select__modal ${className || ''}`}
         style={style}
         tabIndex={-1}
       >
-        <div className="lookup-select__modal-header">
-          {title && <h2 id={titleId} className="lookup-select__modal-title">{title}</h2>}
-          <button
-            type="button"
-            className="lookup-select__modal-close"
-            onClick={onClose}
-            aria-label={closeButtonLabel}
-          >
-            ×
-          </button>
+        <div className={`lookup-select__modal-header ${headerClassName ?? ''}`} style={headerStyle}>
+          {header === undefined ? (
+            <>
+              {title && <h2 id={titleId} className="lookup-select__modal-title">{title}</h2>}
+              <button
+                type="button"
+                className="lookup-select__modal-close"
+                onClick={onClose}
+                aria-label={closeButtonLabel}
+              >
+                ×
+              </button>
+            </>
+          ) : header}
         </div>
 
         <div className="lookup-select__modal-body">
@@ -189,6 +199,9 @@ interface SearchInputProps {
   onChange: (value: string) => void;
   placeholder?: string;
   className?: string;
+  label?: string;
+  clearLabel?: string;
+  onClear?: () => void;
 }
 
 export function SearchInput({
@@ -196,6 +209,9 @@ export function SearchInput({
   onChange,
   placeholder = 'Search...',
   className,
+  label = 'Search records',
+  clearLabel = 'Clear filters',
+  onClear,
 }: SearchInputProps) {
   return (
     <div className={`lookup-select__search ${className || ''}`}>
@@ -205,14 +221,18 @@ export function SearchInput({
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         className="lookup-select__search-input"
-        aria-label="Search records"
+        aria-label={label}
         data-autofocus
       />
-      <div className="lookup-select__search-icon">
+      {value && onClear ? (
+        <button type="button" className="lookup-select__search-clear" aria-label={clearLabel} onClick={onClear}>
+          ×
+        </button>
+      ) : <div className="lookup-select__search-icon" aria-hidden="true">
         <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
           <path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001c.03.04.062.078.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1.007 1.007 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0z" />
         </svg>
-      </div>
+      </div>}
     </div>
   );
 }
@@ -227,6 +247,9 @@ interface ModalFooterProps {
   cancelText?: string;
   selectedCount?: number;
   className?: string;
+  style?: React.CSSProperties;
+  formatSelectedCount?: (count: number) => string;
+  noSelectionText?: string;
 }
 
 export function ModalFooter({
@@ -236,11 +259,14 @@ export function ModalFooter({
   cancelText = 'Cancel',
   selectedCount = 0,
   className,
+  style,
+  formatSelectedCount = (count) => `${count} selected`,
+  noSelectionText = 'No selection',
 }: ModalFooterProps) {
   return (
-    <div className={`lookup-select__modal-footer ${className || ''}`}>
+    <div className={`lookup-select__modal-footer ${className || ''}`} style={style}>
       <div className="lookup-select__selected-count">
-        {selectedCount > 0 ? `${selectedCount} selected` : 'No selection'}
+        {selectedCount > 0 ? formatSelectedCount(selectedCount) : noSelectionText}
       </div>
 
       <div className="lookup-select__modal-actions">

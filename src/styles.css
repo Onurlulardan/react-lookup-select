@@ -311,6 +311,8 @@
 }
 
 .lookup-select__modal {
+  position: relative;
+  isolation: isolate;
   background: var(--lookup-select-color-bg);
   border-radius: var(--lookup-select-border-radius-lg);
   box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
@@ -319,9 +321,20 @@
   max-height: 85vh;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow: visible;
   padding: 24px;
   margin: auto;
+}
+
+.lookup-select__modal-portal-host {
+  position: absolute;
+  inset: 0;
+  z-index: var(--lookup-select-z-index-dropdown);
+  pointer-events: none;
+}
+
+:where(.lookup-select__modal-portal-host > *) {
+  pointer-events: auto;
 }
 
 .lookup-select__modal-header {

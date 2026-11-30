@@ -25,6 +25,28 @@ interface TriggerProps<T> {
   clearLabel?: string;
 }
 
+const customButtonSelector = 'button:not([data-lookup-select-fallback])';
+
+function findCustomOpener(wrapper: HTMLDivElement) {
+  const buttons = Array.from(wrapper.querySelectorAll<HTMLButtonElement>(customButtonSelector));
+  const marked = buttons.filter((button) => button.hasAttribute('data-lookup-select-trigger'));
+  if (marked.length > 0) return marked.length === 1 ? marked[0] : null;
+  return buttons.length === 1 ? buttons[0] : null;
+}
+
+function changesCustomButtons(records: MutationRecord[]) {
+  return records.some((record) => {
+    if (record.type === 'attributes') {
+      return (record.target as Element).matches(customButtonSelector);
+    }
+    return [...Array.from(record.addedNodes), ...Array.from(record.removedNodes)].some((node) => {
+      if (node.nodeType !== 1) return false;
+      const element = node as Element;
+      return element.matches(customButtonSelector) || Boolean(element.querySelector(customButtonSelector));
+    });
+  });
+}
+
 function CustomTrigger({
   children, isOpen, onToggle, className, style, triggerRef, dialogId, label,
 }: Pick<TriggerProps<unknown>, 'isOpen' | 'onToggle' | 'className' | 'style' | 'triggerRef' | 'dialogId'> & {
@@ -38,14 +60,18 @@ function CustomTrigger({
   useCommitEffect(() => {
     const wrapper = root.current;
     if (!wrapper) return;
-    // A direct button preserves the original renderer contract. Wrapped openers can opt in.
-    const findOpener = () => setOpener(
-      wrapper.querySelector<HTMLButtonElement>('button[data-lookup-select-trigger]') ??
-      wrapper.querySelector<HTMLButtonElement>(':scope > button:not([data-lookup-select-fallback])')
-    );
-    findOpener();
+    let current: HTMLButtonElement | null = null;
+    const syncOpener = () => {
+      const next = findCustomOpener(wrapper);
+      if (current === next) return;
+      current = next;
+      setOpener(next);
+    };
+    syncOpener();
     const Observer = wrapper.ownerDocument.defaultView?.MutationObserver;
-    const observer = Observer && new Observer(findOpener);
+    const observer = Observer && new Observer((records) => {
+      if (changesCustomButtons(records)) syncOpener();
+    });
     observer?.observe(wrapper, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-lookup-select-trigger'] });
     return () => observer?.disconnect();
   }, []);
@@ -80,9 +106,15 @@ function CustomTrigger({
       className={`lookup-select__custom-trigger ${className ?? ''}`}
       style={style}
       onClick={(event) => {
-        if (event.defaultPrevented || opener?.matches(':disabled, [aria-disabled="true"]')) return;
+        if (event.defaultPrevented) return;
+        const current = findCustomOpener(event.currentTarget);
+        if (current?.matches(':disabled, [aria-disabled="true"]')) return;
         const target = event.target as Node;
-        if (opener?.contains(target) || !isNestedControl(event)) onToggle();
+        if (current?.contains(target) || (!current && fallback.current?.contains(target)) ||
+            !isNestedControl(event)) {
+          triggerRef?.(current ?? fallback.current);
+          onToggle();
+        }
       }}
     >
       {!opener && (
@@ -95,7 +127,6 @@ function CustomTrigger({
           aria-haspopup="dialog"
           aria-expanded={isOpen}
           aria-controls={isOpen ? dialogId : undefined}
-          onClick={onToggle}
         />
       )}
       {children}

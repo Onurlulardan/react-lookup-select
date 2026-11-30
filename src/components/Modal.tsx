@@ -157,6 +157,8 @@ export function Modal({
         <div className="lookup-select__modal-body">
           {children}
         </div>
+        {/* Consumer portals can mount here to stay within the trap and outside the scroll area. */}
+        <div className="lookup-select__modal-portal-host" data-lookup-select-portal-host="" />
         <ModalAnnouncements active={active} selection={selectionAnnouncement} status={statusAnnouncement} />
       </div>
     </div>,

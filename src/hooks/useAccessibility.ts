@@ -1,150 +1,138 @@
-import { useEffect, useCallback } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { KeyboardEvent, MouseEvent } from 'react';
+import { useCommitEffect } from '../internal/state';
 
-/**
- * Keyboard navigation hook for LookupSelect
- * Handles Ctrl+Enter confirm shortcut. Escape and Tab are handled by Modal.
- */
-export function useKeyboardNavigation({
-  isModalOpen,
-  onConfirm,
-}: {
-  isModalOpen: boolean;
-  onConfirm?: () => void;
-  onRowSelect?: (row: any) => void;
-  currentData: any[];
-  selectedRows: any[];
-  mode: 'single' | 'multiple';
-}) {
-  // Handle keyboard shortcuts
-  const handleKeyDown = useCallback(
-    (event: KeyboardEvent) => {
-      if (!isModalOpen) return;
+const interactive = 'button, a[href], input, select, textarea, label, summary, [contenteditable]:not([contenteditable="false"]), [role="button"], [role="link"], [role="checkbox"], [tabindex]';
 
-      switch (event.key) {
-        case 'Enter':
-          if (event.ctrlKey || event.metaKey) {
-            event.preventDefault();
-            onConfirm?.();
-          }
-          break;
+export function isNestedControl(event: MouseEvent<HTMLElement>) {
+  const target = event.target as Element;
+  const control = target.closest?.(interactive);
+  return Boolean(control && control !== event.currentTarget && event.currentTarget.contains(control));
+}
 
-        case 'ArrowDown':
-        case 'ArrowUp': {
-          // Navigate between grid rows
-          const grid = document.querySelector(
-            '.lookup-select__grid tbody, .lookup-select__virtual-grid-body'
-          );
-          if (!grid) break;
+export function isConfirmShortcut(event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'repeat' | 'altKey'>) {
+  return event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.repeat && !event.altKey;
+}
 
-          const rows = grid.querySelectorAll(
-            'tr[tabindex="0"], tr[role="row"]'
-          );
-          if (rows.length === 0) break;
+/** Focus belongs to the row; embedded controls retain their native keyboard behavior. */
+export function useRowNavigation<T>(
+  rows: T[],
+  keys: string[],
+  enabled: boolean[],
+  reveal?: (index: number) => void,
+  rendered?: (index: number) => boolean,
+) {
+  const gridRef = useRef<HTMLElement | null>(null);
+  const pendingFocus = useRef<string | null>(null);
+  const rowHadFocus = useRef(false);
+  const [activeKey, setActiveKey] = useState<string>();
+  const activeIndex = keys.findIndex((key, i) => key === activeKey && enabled[i] && (!rendered || rendered(i)));
+  const tabIndex = activeIndex < 0 ? enabled.findIndex((allowed, i) => allowed && (!rendered || rendered(i))) : activeIndex;
 
-          const currentIndex = Array.from(rows).findIndex(
-            (row) => row === document.activeElement
-          );
-
-          let nextIndex: number;
-          if (event.key === 'ArrowDown') {
-            nextIndex =
-              currentIndex < 0 ? 0 : Math.min(currentIndex + 1, rows.length - 1);
-          } else {
-            nextIndex =
-              currentIndex < 0
-                ? rows.length - 1
-                : Math.max(currentIndex - 1, 0);
-          }
-
-          event.preventDefault();
-          (rows[nextIndex] as HTMLElement)?.focus();
-          break;
-        }
-
-        case 'Home': {
-          const gridHome = document.querySelector(
-            '.lookup-select__grid tbody, .lookup-select__virtual-grid-body'
-          );
-          if (!gridHome) break;
-          const firstRow = gridHome.querySelector(
-            'tr[tabindex="0"], tr[role="row"]'
-          ) as HTMLElement;
-          if (firstRow) {
-            event.preventDefault();
-            firstRow.focus();
-          }
-          break;
-        }
-
-        case 'End': {
-          const gridEnd = document.querySelector(
-            '.lookup-select__grid tbody, .lookup-select__virtual-grid-body'
-          );
-          if (!gridEnd) break;
-          const allRows = gridEnd.querySelectorAll(
-            'tr[tabindex="0"], tr[role="row"]'
-          );
-          const lastRow = allRows[allRows.length - 1] as HTMLElement;
-          if (lastRow) {
-            event.preventDefault();
-            lastRow.focus();
-          }
-          break;
-        }
-
-        default:
-          break;
-      }
-    },
-    [isModalOpen, onConfirm]
-  );
-
-  useEffect(() => {
-    if (isModalOpen) {
-      document.addEventListener('keydown', handleKeyDown);
-      return () => {
-        document.removeEventListener('keydown', handleKeyDown);
-      };
+  const focusRow = (index: number) => {
+    pendingFocus.current = keys[index];
+    setActiveKey(keys[index]);
+    reveal?.(index);
+    const node = gridRef.current?.querySelector<HTMLElement>(`[data-lookup-row="${index}"]`);
+    if (node) {
+      pendingFocus.current = null;
+      node.focus({ preventScroll: Boolean(reveal) });
     }
-  }, [isModalOpen, handleKeyDown]);
+  };
+
+  useCommitEffect(() => {
+    const grid = gridRef.current;
+    if (!grid) return;
+    const doc = grid.ownerDocument;
+    const active = doc.activeElement;
+    const requested = pendingFocus.current;
+    const index = requested === null ? tabIndex : keys.indexOf(requested);
+    if (index < 0 || !enabled[index]) {
+      pendingFocus.current = null;
+      if (rowHadFocus.current && (active === doc.body || grid.contains(active))) {
+        const next = tabIndex >= 0 ? grid.querySelector<HTMLElement>(`[data-lookup-row="${tabIndex}"]`) : null;
+        (next ?? grid).focus({ preventScroll: true });
+      }
+      return;
+    }
+    const activeRow = active?.closest('[data-lookup-row]');
+    const activeRowIndex = activeRow && grid.contains(activeRow)
+      ? Number(activeRow.getAttribute('data-lookup-row'))
+      : -1;
+    if (requested !== null || (rowHadFocus.current &&
+        (active === doc.body || active === grid || (activeRowIndex >= 0 && !enabled[activeRowIndex])))) {
+      const node = grid.querySelector<HTMLElement>(`[data-lookup-row="${index}"]`);
+      if (node) {
+        pendingFocus.current = null;
+        node.focus({ preventScroll: Boolean(reveal) });
+      }
+    }
+  });
 
   return {
-    handleKeyDown,
+    focusedKey: activeKey,
+    gridProps: {
+      ref: (node: HTMLElement | null) => { gridRef.current = node; },
+      tabIndex: tabIndex < 0 ? 0 : -1,
+      onBlur: (event: React.FocusEvent<HTMLElement>) => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
+          rowHadFocus.current = false;
+          pendingFocus.current = null;
+        }
+      },
+    },
+    rowProps: (index: number, toggle: (row: T) => void) => ({
+      'data-lookup-row': index,
+      tabIndex: index === tabIndex ? 0 : -1,
+      onFocus: () => {
+        rowHadFocus.current = true;
+        setActiveKey(keys[index]);
+      },
+      onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
+        if (event.defaultPrevented || event.target !== event.currentTarget ||
+            event.ctrlKey || event.metaKey || event.altKey || event.nativeEvent.isComposing) return;
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          if (!event.repeat && enabled[index]) toggle(rows[index]);
+          return;
+        }
+        const first = event.key === 'Home';
+        const last = event.key === 'End';
+        if (!first && !last && event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+        event.preventDefault();
+        const step = last || event.key === 'ArrowUp' ? -1 : 1;
+        let next = first ? 0 : last ? rows.length - 1 : index + step;
+        while (next >= 0 && next < rows.length) {
+          if (enabled[next]) {
+            focusRow(next);
+            break;
+          }
+          next += step;
+        }
+      },
+    }),
   };
 }
 
-/**
- * Focus management is handled by Modal component directly via modalRef.
- * This hook is kept as a no-op for backward compatibility.
- * @deprecated Use Modal component's built-in focus trap instead.
- */
-export function useFocusManagement(_isOpen: boolean) {
-  // Focus trap and initial focus are managed by Modal.tsx
-  // which uses modalRef for reliable element targeting.
+export function getRowKeys<T>(rows: T[], getId: (row: T) => string | number) {
+  const occurrences = new Map<string | number, number>();
+  return rows.map((row) => {
+    const id = getId(row);
+    const occurrence = occurrences.get(id) ?? 0;
+    occurrences.set(id, occurrence + 1);
+    return `${typeof id}:${id}:${occurrence}`;
+  });
 }
 
-/**
- * Screen reader announcements hook
- * Provides live region announcements for state changes
- */
-export function useScreenReaderAnnouncements() {
-  const announce = useCallback(
-    (message: string, priority: 'polite' | 'assertive' = 'polite') => {
-      const announcement = document.createElement('div');
-      announcement.setAttribute('aria-live', priority);
-      announcement.setAttribute('aria-atomic', 'true');
-      announcement.className = 'sr-only'; // Screen reader only class
-      announcement.textContent = message;
-
-      document.body.appendChild(announcement);
-
-      // Remove after announcement
-      setTimeout(() => {
-        document.body.removeChild(announcement);
-      }, 1000);
-    },
-    []
-  );
-
-  return { announce };
+/** Keep the live region mounted and populate it only for the active dialog. */
+export function useScreenReaderAnnouncements(active: boolean, selection: string, status: string) {
+  const [messages, setMessages] = useState({ selection: '', status: '' });
+  useEffect(() => {
+    setMessages((previous) => {
+      const next = active ? { selection, status } : { selection: '', status: '' };
+      return previous.selection === next.selection && previous.status === next.status ? previous : next;
+    });
+  }, [active, selection, status]);
+  return messages;
 }
+

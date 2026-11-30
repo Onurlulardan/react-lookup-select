@@ -1,4 +1,5 @@
 import React from 'react';
+import { isNestedControl } from '../hooks/useAccessibility';
 import { LookupSelectProps } from '../internal/types';
 
 /**
@@ -18,6 +19,9 @@ interface TriggerProps<T> {
   renderTrigger?: (selected: T | T[] | null) => React.ReactNode;
   onClear?: () => void;
   onRemoveTag?: (item: T) => void;
+  triggerRef?: React.Ref<HTMLElement>;
+  dialogId?: string;
+  clearLabel?: string;
 }
 
 export function Trigger<T>({
@@ -33,6 +37,9 @@ export function Trigger<T>({
   renderTrigger,
   onClear,
   onRemoveTag,
+  triggerRef,
+  dialogId,
+  clearLabel = 'Clear selection',
 }: TriggerProps<T>) {
   const selectedValue =
     mode === 'single' ? selectedItems[0] ?? null : selectedItems;
@@ -49,11 +56,13 @@ export function Trigger<T>({
   if (renderTrigger) {
     return (
       <div
+        ref={triggerRef as React.Ref<HTMLDivElement>}
         role="button"
         tabIndex={0}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
-        onClick={onToggle}
+        aria-controls={isOpen ? dialogId : undefined}
+        onClick={(event) => { if (!isNestedControl(event)) onToggle(); }}
         onKeyDown={handleTriggerKey}
         className={className}
         style={style}
@@ -66,15 +75,20 @@ export function Trigger<T>({
   // Default trigger appearance
   return (
     <div
-      role="button"
-      tabIndex={0}
-      aria-haspopup="dialog"
-      aria-expanded={isOpen}
       className={`lookup-select__trigger ${className || ''}`}
       style={style}
-      onClick={onToggle}
-      onKeyDown={handleTriggerKey}
+      onClick={(event) => { if (!isNestedControl(event)) onToggle(); }}
     >
+      <button
+        ref={triggerRef as React.Ref<HTMLButtonElement>}
+        type="button"
+        className="lookup-select__trigger-open"
+        aria-label={selectedItems.length > 0 ? selectedItems.map((item) => mapper.getText(item)).join(', ') : placeholder}
+        aria-haspopup="dialog"
+        aria-expanded={isOpen}
+        aria-controls={isOpen ? dialogId : undefined}
+        onClick={onToggle}
+      />
       <div className="lookup-select__trigger-content">
         {selectedItems.length === 0 ? (
           <span className="lookup-select__placeholder">{placeholder}</span>
@@ -122,7 +136,7 @@ export function Trigger<T>({
               e.stopPropagation();
               onClear();
             }}
-            aria-label="Clear selection"
+            aria-label={clearLabel}
           >
             <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
               <path

@@ -1,39 +1,17 @@
 import React from 'react';
 import { canSelectRow, getPageSelection } from '../internal/core';
-import {
-  ColumnDef,
-  ValueMapper,
-  SelectMode,
-  VirtualizationConfig,
-} from '../internal/types';
+import { getRowKeys, isNestedControl, useRowNavigation } from '../hooks/useAccessibility';
+import { useCommitEffect } from '../internal/state';
+import type { QueryState, VirtualizationConfig } from '../internal/types';
+import type { GridProps } from './Grid';
 
-interface VirtualGridProps<T> {
-  data: T[];
-  columns: ColumnDef<T>[];
-  mode: SelectMode;
-  mapper: ValueMapper<T>;
-  onPageToggle: () => void;
-  onRowToggle: (row: T) => void;
-  isRowSelected: (row: T) => boolean;
-  selectableRow?: (row: T) => boolean;
-  loading?: boolean;
-  error?: string;
-  onRetry?: () => void;
-  emptyText?: string;
-  className?: string;
-  style?: React.CSSProperties;
-  currentSort?: { sortBy?: string; sortDir?: 'asc' | 'desc' };
-  onSort?: (sortBy: string, sortDir: 'asc' | 'desc') => void;
+interface VirtualGridProps<T> extends GridProps<T> {
   virtualization: VirtualizationConfig;
+  viewKey?: QueryState;
+  useThemeRowHeight?: boolean;
 }
 
-interface VirtualItem<T> {
-  index: number;
-  row: T;
-  style: React.CSSProperties;
-}
-
-export function VirtualGrid<T = any>(props: VirtualGridProps<T>) {
+export function VirtualGrid<T>(props: VirtualGridProps<T>) {
   const {
     data,
     columns,
@@ -52,65 +30,79 @@ export function VirtualGrid<T = any>(props: VirtualGridProps<T>) {
     currentSort,
     onSort,
     virtualization,
+    viewKey,
+    useThemeRowHeight = false,
+    selectAllLabel = 'Select all',
+    selectRowLabel = (text) => 'Select ' + text,
+    sortColumnLabel = (title) => 'Sort by ' + title,
   } = props;
 
   const containerRef = React.useRef<HTMLDivElement>(null);
+  const rowHeightProbeRef = React.useRef<HTMLDivElement>(null);
   const [scrollTop, setScrollTop] = React.useState(0);
-  const [actualContainerHeight, setActualContainerHeight] = React.useState(
-    virtualization.containerHeight
-  );
+  const [viewportHeight, setViewportHeight] = React.useState(virtualization.containerHeight);
+  const [themeRowHeight, setThemeRowHeight] = React.useState(0);
+  const rowHeight = (useThemeRowHeight ? themeRowHeight : 0) ||
+    (virtualization.rowHeight > 0 ? virtualization.rowHeight : 40);
+  const overscan = Math.max(0, Math.floor(virtualization.overscan));
+  const totalHeight = data.length * rowHeight;
+  const populated = !loading && !error && data.length > 0;
 
-  // Update actual container height when container is available
-  React.useEffect(() => {
-    if (containerRef.current) {
-      const updateHeight = () => {
-        if (containerRef.current) {
-          setActualContainerHeight(containerRef.current.clientHeight);
-        }
-      };
+  useCommitEffect(() => {
+    const container = containerRef.current;
+    if (!populated || !container) return;
+    const probe = rowHeightProbeRef.current;
+    const window = container.ownerDocument.defaultView;
+    const measure = () => {
+      setViewportHeight(container.clientHeight || virtualization.containerHeight);
+      if (probe) setThemeRowHeight(probe.getBoundingClientRect().height);
+      setScrollTop(container.scrollTop);
+    };
+    measure();
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(measure);
+    observer?.observe(container);
+    if (probe) observer?.observe(probe);
+    window?.addEventListener('resize', measure);
+    return () => {
+      observer?.disconnect();
+      window?.removeEventListener('resize', measure);
+    };
+  }, [populated, virtualization.containerHeight, useThemeRowHeight]);
 
-      updateHeight();
+  useCommitEffect(() => {
+    const container = containerRef.current;
+    if (container) container.scrollTop = 0;
+    setScrollTop(0);
+  }, [viewKey, populated]);
 
-      const resizeObserver = new ResizeObserver(updateHeight);
-      resizeObserver.observe(containerRef.current);
+  const clampedTop = Math.min(scrollTop, Math.max(0, totalHeight - viewportHeight));
+  const startIndex = Math.max(0, Math.floor(clampedTop / rowHeight) - overscan);
+  const endIndex = Math.min(data.length - 1, Math.floor((clampedTop + viewportHeight) / rowHeight) + overscan);
+  const isRendered = (index: number) => index >= startIndex && index <= endIndex;
+  const isEligible = (row: T) => canSelectRow(row, mapper, selectableRow);
+  const keys = getRowKeys(data, (row) => mapper.getId(row));
+  const enabled = data.map((row) => isRowSelected(row) || isEligible(row));
 
-      return () => resizeObserver.disconnect();
-    }
-  }, []);
+  const navigation = useRowNavigation(data, keys, enabled, (index) => {
+    const container = containerRef.current;
+    if (!container) return;
+    const top = index * rowHeight;
+    const bottom = top + rowHeight;
+    const current = container.scrollTop;
+    const height = container.clientHeight || viewportHeight;
+    if (top < current) container.scrollTop = top;
+    else if (bottom > current + height) container.scrollTop = bottom - height;
+    setScrollTop(container.scrollTop);
+  }, isRendered);
 
-  // Calculate visible range
-  const itemCount = data.length;
-  const { rowHeight, overscan } = virtualization;
+  const visibleIndices: number[] = [];
+  for (let index = startIndex; index <= endIndex; index++) visibleIndices.push(index);
+  const focusedIndex = keys.indexOf(navigation.focusedKey ?? '');
+  if (focusedIndex >= 0 && !isRendered(focusedIndex)) {
+    visibleIndices.push(focusedIndex);
+    visibleIndices.sort((left, right) => left - right);
+  }
 
-  const startIndex = Math.max(0, Math.floor(scrollTop / rowHeight) - overscan);
-  const endIndex = Math.min(
-    itemCount - 1,
-    Math.floor((scrollTop + actualContainerHeight) / rowHeight) + overscan
-  );
-
-  const visibleItems: VirtualItem<T>[] = React.useMemo(() => {
-    const items = [];
-    for (let i = startIndex; i <= endIndex; i++) {
-      items.push({
-        index: i,
-        row: data[i],
-        style: {
-          position: 'absolute' as const,
-          top: i * rowHeight,
-          left: 0,
-          right: 0,
-          height: rowHeight,
-        },
-      });
-    }
-    return items;
-  }, [startIndex, endIndex, data, rowHeight]);
-
-  const handleScroll = React.useCallback((e: React.UIEvent<HTMLDivElement>) => {
-    setScrollTop(e.currentTarget.scrollTop);
-  }, []);
-
-  const totalHeight = itemCount * rowHeight;
 
   // Loading state
   if (loading) {
@@ -171,23 +163,25 @@ export function VirtualGrid<T = any>(props: VirtualGridProps<T>) {
     return currentSort.sortDir === 'asc' ? '↑' : '↓';
   };
 
-  const isEligible = (row: T) => canSelectRow(row, mapper, selectableRow);
   const pageSelection = mode === 'multiple'
     ? getPageSelection(data, (row) => mapper.getId(row), isEligible, isRowSelected)
     : undefined;
 
   return (
     <div
+      {...navigation.gridProps}
+      role="grid" aria-label="Record list" aria-rowcount={data.length + 1}
+      aria-multiselectable={mode === 'multiple'}
       className={`lookup-select__virtual-grid ${className || ''}`}
       style={style}
     >
       {/* Header */}
-      <div className="lookup-select__grid-header">
-        <table className="lookup-select__table">
-          <thead>
-            <tr>
+      <div className="lookup-select__grid-header" role="presentation">
+        <table className="lookup-select__table" role="presentation">
+          <thead role="rowgroup">
+            <tr role="row" aria-rowindex={1}>
               {pageSelection && (
-                <th className="lookup-select__header-cell lookup-select__header-cell--checkbox">
+                <th role="columnheader" className="lookup-select__header-cell lookup-select__header-cell--checkbox">
                   <input
                     type="checkbox"
                     className="lookup-select__checkbox"
@@ -198,23 +192,27 @@ export function VirtualGrid<T = any>(props: VirtualGridProps<T>) {
                     }}
                     onChange={onPageToggle}
 
-                    aria-label="Select all"
+                    aria-label={selectAllLabel}
                   />
                 </th>
               )}
               {columns.map((column) => (
                 <th
                   key={String(column.key)}
+                  role="columnheader"
+                  aria-sort={currentSort?.sortBy === String(column.key)
+                     ? currentSort.sortDir === 'desc' ? 'descending' : 'ascending'
+                     : undefined}
                   className={`lookup-select__header-cell ${column.sortable ? 'lookup-select__header-cell--sortable' : ''}`}
                   style={{ width: column.width }}
                 >
                   <div className="lookup-select__header-content">
                     <span>{column.title}</span>
-                    {column.sortable && (
+                    {column.sortable && onSort && (
                       <button
                         type="button"
                         className="lookup-select__sort-button"
-                        aria-label={`Sort by ${column.title} column`}
+                        aria-label={sortColumnLabel(column.title)}
                         onClick={() => handleSort(String(column.key))}
                       >
                         {getSortIcon(String(column.key))}
@@ -228,36 +226,67 @@ export function VirtualGrid<T = any>(props: VirtualGridProps<T>) {
         </table>
       </div>
 
-      {/* Virtual Scrollable Body */}
       <div
         ref={containerRef}
         className="lookup-select__virtual-container"
-        style={{
-          flex: 1,
-          overflow: 'auto',
-          position: 'relative',
-        }}
-        onScroll={handleScroll}
+        role="presentation"
+        style={{ maxHeight: virtualization.containerHeight }}
+        onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
       >
-        <div
-          className="lookup-select__virtual-content"
-          style={{
-            height: totalHeight,
-            position: 'relative',
-          }}
-        >
-          {visibleItems.map((item) => {
-            const selected = isRowSelected(item.row);
+        {useThemeRowHeight && (
+          <div ref={rowHeightProbeRef} className="lookup-select__virtual-row-height" aria-hidden="true" />
+        )}
+        <div className="lookup-select__virtual-content" role="rowgroup" style={{ height: totalHeight }}>
+          {visibleIndices.map((index) => {
+            const row = data[index];
+            const toggle = () => onRowToggle(row);
+            const selected = isRowSelected(row);
+            const disabled = !enabled[index];
             return (
-              <VirtualRow<T>
-                key={item.index}
-                item={item}
-                columns={columns}
-                mode={mode}
-                isSelected={selected}
-                isSelectable={selected || isEligible(item.row)}
-                onToggle={() => onRowToggle(item.row)}
-              />
+              <div
+                key={keys[index]}
+                className={`lookup-select__virtual-row ${selected ? 'lookup-select__row--selected' : ''} ${disabled ? 'lookup-select__row--disabled' : ''}`}
+                style={{ top: index * rowHeight, height: rowHeight }}
+                role="row"
+                aria-rowindex={index + 2}
+                aria-selected={selected}
+                aria-disabled={disabled || undefined}
+                {...navigation.rowProps(index, onRowToggle)}
+                onClick={disabled ? undefined : (event) => {
+                  if (!isNestedControl(event)) toggle();
+                }}
+              >
+                <table className="lookup-select__table" role="presentation">
+                  <tbody role="presentation">
+                    <tr role="presentation">
+                      {mode === 'multiple' && (
+                        <td role="gridcell" className="lookup-select__cell lookup-select__cell--checkbox">
+                          <input
+                            type="checkbox"
+                            className="lookup-select__checkbox"
+                            checked={selected}
+                            disabled={disabled}
+                            aria-label={selectRowLabel(mapper.getText(row))}
+                            onChange={toggle}
+                          />
+                        </td>
+                      )}
+                      {columns.map((column) => (
+                        <td
+                          key={String(column.key)}
+                          role="gridcell"
+                          className="lookup-select__cell"
+                          style={{ width: column.width }}
+                        >
+                          {column.render
+                            ? column.render(row, index)
+                            : String(row[column.key as keyof T] ?? '')}
+                        </td>
+                      ))}
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
             );
           })}
         </div>
@@ -265,64 +294,3 @@ export function VirtualGrid<T = any>(props: VirtualGridProps<T>) {
     </div>
   );
 }
-
-// Memoized Virtual Row Component
-function VirtualRowComponent<T>({
-  item,
-  columns,
-  mode,
-  isSelected,
-  isSelectable,
-  onToggle,
-}: {
-  item: VirtualItem<T>;
-  columns: ColumnDef<T>[];
-  mode: SelectMode;
-  isSelected: boolean;
-  isSelectable: boolean;
-  onToggle: () => void;
-}) {
-  const { row, style } = item;
-
-  return (
-    <div
-      className={`lookup-select__virtual-row ${isSelected ? 'lookup-select__row--selected' : ''} ${!isSelectable ? 'lookup-select__row--disabled' : ''}`}
-      style={style}
-      onClick={isSelectable ? onToggle : undefined}
-    >
-      <table className="lookup-select__table">
-        <tbody>
-          <tr>
-            {mode === 'multiple' && (
-              <td className="lookup-select__cell lookup-select__cell--checkbox">
-                <input
-                  type="checkbox"
-                  className="lookup-select__checkbox"
-                  checked={isSelected}
-                  disabled={!isSelectable}
-                  onChange={onToggle}
-                  onClick={(e) => e.stopPropagation()}
-                />
-              </td>
-            )}
-            {columns.map((column) => (
-              <td
-                key={String(column.key)}
-                className="lookup-select__cell"
-                style={{ width: column.width }}
-              >
-                {column.render
-                  ? column.render(row, item.index)
-                  : String(row[column.key as keyof T] ?? '')}
-              </td>
-            ))}
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-const VirtualRow = React.memo(
-  VirtualRowComponent
-) as typeof VirtualRowComponent;

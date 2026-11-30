@@ -1,27 +1,32 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-
-/**
- * Modal component - header/search/body/footer
- */
+import { useScreenReaderAnnouncements } from '../hooks/useAccessibility';
+import { registerDialog } from '../internal/modalStack';
+import { useCommitEffect } from '../internal/state';
 
 interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
+  onConfirm?: () => void;
   title?: string;
   className?: string;
   style?: React.CSSProperties;
   children: React.ReactNode;
-  // ARIA & Accessibility props
   ariaLabel?: string;
   ariaLabelledBy?: string;
   ariaDescribedBy?: string;
   closeButtonLabel?: string;
+  triggerRef?: React.RefObject<HTMLDivElement | null>;
+  themeRootRef?: React.RefObject<HTMLDivElement | null>;
+  themeClassName?: string;
+  selectionAnnouncement?: string;
+  statusAnnouncement?: string;
 }
 
 export function Modal({
   isOpen,
   onClose,
+  onConfirm,
   title = 'Select Record',
   className,
   style,
@@ -30,146 +35,126 @@ export function Modal({
   ariaLabelledBy,
   ariaDescribedBy,
   closeButtonLabel = 'Close modal',
+  triggerRef,
+  themeRootRef,
+  themeClassName,
+  selectionAnnouncement = '',
+  statusAnnouncement = '',
 }: ModalProps) {
+  const titleId = useId();
   const modalRef = useRef<HTMLDivElement>(null);
-  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const callbacks = useRef({ onClose, onConfirm });
+  const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
+  const [active, setActive] = useState(false);
+  const announcements = useScreenReaderAnnouncements(isOpen && active, selectionAnnouncement, statusAnnouncement);
 
-  // Focus trap implementation
-  useEffect(() => {
-    if (!isOpen) return;
+  useCommitEffect(() => {
+    callbacks.current = { onClose, onConfirm };
+  }, [onClose, onConfirm]);
 
-    // Store currently focused element
-    previousFocusRef.current = document.activeElement as HTMLElement;
+  useCommitEffect(() => {
+    if (isOpen) setPortalTarget(themeRootRef?.current?.ownerDocument.body ?? document.body);
+  }, [isOpen, themeRootRef]);
 
-    // Focus [data-autofocus] first, then first focusable element
-    const autoFocusElement = modalRef.current?.querySelector(
-      '[data-autofocus]'
-    ) as HTMLElement | null;
+  useCommitEffect(() => {
+    const overlay = overlayRef.current;
+    const root = themeRootRef?.current;
+    const window = root?.ownerDocument.defaultView;
+    if (!isOpen || !overlay || !root || !window) return;
 
-    if (autoFocusElement) {
-      autoFocusElement.focus();
-    } else {
-      const focusableElements = modalRef.current?.querySelectorAll(
-        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-      );
-      if (focusableElements && focusableElements.length > 0) {
-        (focusableElements[0] as HTMLElement).focus();
+    const mirrored = new Set<string>();
+    const syncTheme = () => {
+      const computed = window.getComputedStyle(root);
+      for (const name of mirrored) overlay.style.removeProperty(name);
+      mirrored.clear();
+      for (const name of Array.from(computed)) {
+        if (!name.startsWith('--lookup-select-')) continue;
+        overlay.style.setProperty(name, computed.getPropertyValue(name));
+        mirrored.add(name);
       }
+    };
+    syncTheme();
+
+    // The instance may inherit overrides from an ancestor theme or root class.
+    const observer = new MutationObserver(syncTheme);
+    for (let element: HTMLElement | null = root; element; element = element.parentElement) {
+      observer.observe(element, { attributes: true, attributeFilter: ['class', 'style'] });
     }
-
-    // Handle Escape key
-    const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-
-    // Handle Tab key for focus trap
-    const handleTab = (e: KeyboardEvent) => {
-      if (e.key !== 'Tab') return;
-
-      const focusableElements = modalRef.current?.querySelectorAll(
-        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-      );
-
-      if (!focusableElements || focusableElements.length === 0) return;
-
-      const firstElement = focusableElements[0] as HTMLElement;
-      const lastElement = focusableElements[
-        focusableElements.length - 1
-      ] as HTMLElement;
-
-      if (e.shiftKey) {
-        // Shift + Tab
-        if (document.activeElement === firstElement) {
-          lastElement.focus();
-          e.preventDefault();
-        }
-      } else {
-        // Tab
-        if (document.activeElement === lastElement) {
-          firstElement.focus();
-          e.preventDefault();
-        }
-      }
-    };
-
-    document.addEventListener('keydown', handleEscape);
-    document.addEventListener('keydown', handleTab);
-
-    // Cleanup
+    window.addEventListener('resize', syncTheme);
     return () => {
-      document.removeEventListener('keydown', handleEscape);
-      document.removeEventListener('keydown', handleTab);
-
-      // Restore focus to previous element
-      if (previousFocusRef.current) {
-        previousFocusRef.current.focus();
-      }
+      observer.disconnect();
+      window.removeEventListener('resize', syncTheme);
+      for (const name of mirrored) overlay.style.removeProperty(name);
     };
-  }, [isOpen, onClose]);
+  }, [isOpen, portalTarget, themeRootRef, themeClassName]);
 
-  // Prevent body scroll when modal is open
-  useEffect(() => {
-    if (isOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
+  useCommitEffect(() => {
+    const dialog = modalRef.current;
+    const overlay = overlayRef.current;
+    if (!isOpen || !dialog || !overlay) return;
 
-    return () => {
-      document.body.style.overflow = '';
-    };
-  }, [isOpen]);
+    const current = dialog.ownerDocument.activeElement;
+    const previous = current instanceof HTMLElement && current !== dialog.ownerDocument.body ? current : null;
+    return registerDialog({
+      dialog,
+      overlay,
+      restore: previous?.closest('[role="dialog"]') ? previous : triggerRef?.current ?? previous,
+      close: () => callbacks.current.onClose(),
+      confirm: () => callbacks.current.onConfirm?.(),
+      setActive,
+    });
+  }, [isOpen, portalTarget, triggerRef]);
 
-  if (!isOpen) return null;
+  if (!isOpen || !portalTarget) return null;
 
   return createPortal(
     <div
-      className="lookup-select__modal-overlay"
-      onClick={onClose}
-      role="presentation"
+      ref={overlayRef}
+      className={`lookup-select__modal-overlay ${themeClassName ?? ''}`}
+      onClick={(event) => {
+        event.stopPropagation();
+        if (active && event.target === event.currentTarget) onClose();
+      }}
     >
       <div
         ref={modalRef}
         role="dialog"
-        aria-modal="true"
-        aria-label={ariaLabel}
-        aria-labelledby={
-          ariaLabelledBy || (title ? 'lookup-select-modal-title' : undefined)
-        }
+        aria-modal={active ? true : undefined}
+        aria-label={ariaLabel ?? (!title ? 'Select Record' : undefined)}
+        aria-labelledby={ariaLabelledBy ?? (!ariaLabel && title ? titleId : undefined)}
         aria-describedby={ariaDescribedBy}
         className={`lookup-select__modal ${className || ''}`}
         style={style}
-        onClick={(e) => e.stopPropagation()}
         tabIndex={-1}
       >
         <div className="lookup-select__modal-header">
-          <h2
-            id="lookup-select-modal-title"
-            className="lookup-select__modal-title"
-          >
-            {title}
-          </h2>
+          {title && <h2 id={titleId} className="lookup-select__modal-title">{title}</h2>}
           <button
             type="button"
             className="lookup-select__modal-close"
             onClick={onClose}
             aria-label={closeButtonLabel}
-            tabIndex={0}
           >
             ×
           </button>
         </div>
 
-        <div className="lookup-select__modal-body" role="document">
+        <div className="lookup-select__modal-body">
           {children}
+        </div>
+        <div className="lookup-select__sr-only" role="status" aria-atomic="true">
+          {announcements.status}
+        </div>
+        <div className="lookup-select__sr-only" role="status" aria-atomic="true">
+          {announcements.selection}
         </div>
       </div>
     </div>,
-    document.body
+    portalTarget
   );
 }
+
 
 /**
  * Search input component - for searching within modal

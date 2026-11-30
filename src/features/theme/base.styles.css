@@ -1,0 +1,25 @@
+/* === ROOT === */
+.lookup-select {
+  position: relative;
+  display: inline-block;
+}
+
+.lookup-select,
+.lookup-select__modal-overlay {
+  font-family: var(--lookup-select-font-family);
+  font-size: var(--lookup-select-font-size);
+  font-weight: var(--lookup-select-font-weight);
+  line-height: var(--lookup-select-line-height);
+  color: var(--lookup-select-color-text);
+}
+
+.lookup-select *,
+.lookup-select__modal-overlay,
+.lookup-select__modal-overlay * {
+  box-sizing: border-box;
+}
+
+.lookup-select:focus-within {
+  outline: none;
+}
+

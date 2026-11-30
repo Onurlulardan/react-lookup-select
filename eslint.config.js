@@ -12,6 +12,10 @@ export default tseslint.config(
       sourceType: 'module',
     },
     rules: {
+      'max-lines': [
+        'error',
+        { max: 200, skipBlankLines: false, skipComments: false },
+      ],
       '@typescript-eslint/no-unused-vars': [
         'error',
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
@@ -26,6 +30,8 @@ export default tseslint.config(
       'dist/',
       'node_modules/',
       'storybook-static/',
+      'coverage/',
+      'build/',
       'examples/',
     ],
   },

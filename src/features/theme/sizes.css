@@ -1,0 +1,15 @@
+/* Size Variants */
+.lookup-select--size-small {
+  --lookup-select-font-size: 12px;
+  --lookup-select-trigger-height: 28px;
+  --lookup-select-spacing: 6px;
+  --lookup-select-grid-row-height: 32px;
+}
+
+.lookup-select--size-large {
+  --lookup-select-font-size: 16px;
+  --lookup-select-trigger-height: 44px;
+  --lookup-select-spacing: 12px;
+  --lookup-select-grid-row-height: 48px;
+}
+

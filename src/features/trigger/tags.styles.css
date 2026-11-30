@@ -1,0 +1,52 @@
+/* === TAGS (Multi-select trigger) === */
+.lookup-select__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--lookup-select-spacing-sm);
+  align-items: center;
+}
+
+.lookup-select__tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--lookup-select-spacing-sm);
+  background: var(--lookup-select-color-bg-secondary);
+  color: var(--lookup-select-color-text);
+  padding: 4px 8px;
+  border-radius: var(--lookup-select-border-radius);
+  font-size: var(--lookup-select-font-size-sm);
+  font-weight: var(--lookup-select-font-weight-medium);
+  border: 1px solid var(--lookup-select-color-border);
+  max-width: 120px;
+}
+
+.lookup-select__tag--more {
+  background: var(--lookup-select-color-primary);
+  color: white;
+  border-color: var(--lookup-select-color-primary);
+}
+
+.lookup-select__tag-remove {
+  background: rgba(0, 0, 0, 0.1);
+  border: none;
+  color: currentColor;
+  cursor: pointer;
+  padding: 2px 4px;
+  font-size: 12px;
+  line-height: 1;
+  border-radius: 50%;
+  width: 16px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all var(--lookup-select-transition-duration) var(--lookup-select-transition-timing);
+  opacity: 0.7;
+}
+
+.lookup-select__tag-remove:hover {
+  background: rgba(0, 0, 0, 0.2);
+  opacity: 1;
+  transform: scale(1.1);
+}
+

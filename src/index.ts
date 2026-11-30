@@ -26,6 +26,7 @@ export type {
   i18nStrings,
   ClassNames,
   Styles,
+  PartStyle,
   ThemeTokens,
   Theme,
   Size,

@@ -374,28 +374,30 @@ export type ClassNames = {
   tag?: string;
 };
 
+export type PartStyle = CSSProperties & { [name: `--${string}`]: string | number | undefined };
+
 /**
  * Inline style injection areas
  */
 export type Styles = Partial<{
   /** Root container styles */
-  root: React.CSSProperties;
+  root: PartStyle;
   /** Trigger styles */
-  trigger: React.CSSProperties;
+  trigger: PartStyle;
   /** Modal styles */
-  modal: React.CSSProperties;
+  modal: PartStyle;
   /** Header styles */
-  header: React.CSSProperties;
+  header: PartStyle;
   /** Footer styles */
-  footer: React.CSSProperties;
+  footer: PartStyle;
   /** Grid styles */
-  grid: React.CSSProperties;
+  grid: PartStyle;
   /** Row styles */
-  row: React.CSSProperties;
+  row: PartStyle;
   /** Cell styles */
-  cell: React.CSSProperties;
+  cell: PartStyle;
   /** Tag styles */
-  tag: React.CSSProperties;
+  tag: PartStyle;
 }>;
 
 /**

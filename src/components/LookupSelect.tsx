@@ -1,5 +1,5 @@
 import React from 'react';
-import type { LookupSelectProps, QueryState, ReturnShape, SelectMode } from '../internal/types';
+import type { LookupSelectProps, PartStyle, QueryState, ReturnShape, SelectMode } from '../internal/types';
 import { useCommitEffect, useLookupSelectState } from '../internal/state';
 import { isConfirmShortcut } from '../hooks/useAccessibility';
 import { hasActiveDialog } from '../internal/modalStack';
@@ -154,34 +154,36 @@ export function LookupSelect<
     cancelSelection,
   } = useLookupSelectState<T, M, S, R>(props, sourceResult?.rows);
 
-  // i18n defaults - comprehensive multilingual support
   const texts = {
-    triggerPlaceholder: 'Please select',
-    searchPlaceholder: 'Search...',
-    confirmText: 'Apply',
-    cancelText: 'Cancel',
-    modalTitle: 'Select Record',
-    emptyText: 'No records found',
-    loadingText: 'Loading...',
-    errorPrefix: 'Error:',
-    selectedCount: (n: number) => `${n} selected`,
-    clearText: 'Clear',
-    clearFilters: 'Clear filters',
-    selectAllLabel: 'Select all',
-    selectRowLabel: (rowText: string) => `Select ${rowText} option`,
-    sortColumnLabel: (columnTitle: string) => `Sort by ${columnTitle} column`,
-    closeModalLabel: 'Close modal',
-    paginationInfo: (current: number, total: number) =>
-      `Page ${current} / ${total}`,
-    totalRecords: (total: number) => `${total} records`,
-    searchResults: (count: number) => `${count} results found`,
-    retryText: 'Retry',
-    loadErrorText: 'Error occurred while loading data',
-    noSelectionText: 'No selection',
-    searchLabel: 'Search records',
-    gridLabel: 'Record list',
-    removeTagLabel: (text: string) => `Remove ${text}`,
-    ...i18n,
+    triggerPlaceholder: i18n?.triggerPlaceholder ?? 'Please select',
+    searchPlaceholder: i18n?.searchPlaceholder ?? 'Search...',
+    confirmText: i18n?.confirmText ?? 'Apply',
+    cancelText: i18n?.cancelText ?? 'Cancel',
+    modalTitle: i18n?.modalTitle ?? 'Select Record',
+    emptyText: i18n?.emptyText ?? 'No records found',
+    loadingText: i18n?.loadingText ?? 'Loading...',
+    errorPrefix: i18n?.errorPrefix ?? 'Error:',
+    selectedCount: i18n?.selectedCount ?? ((n: number) => `${n} selected`),
+    clearText: i18n?.clearText ?? 'Clear selection',
+    clearFilters: i18n?.clearFilters ?? 'Clear filters',
+    selectAllLabel: i18n?.selectAllLabel ?? 'Select all',
+    selectRowLabel: i18n?.selectRowLabel ?? ((text: string) => `Select ${text} option`),
+    sortColumnLabel: i18n?.sortColumnLabel ?? ((title: string) => `Sort by ${title} column`),
+    closeModalLabel: i18n?.closeModalLabel ?? 'Close modal',
+    paginationInfo: i18n?.paginationInfo ?? ((current: number, total: number) => `Page ${current} / ${total}`),
+    totalRecords: i18n?.totalRecords ?? ((total: number) => `${total} records`),
+    pageSize: i18n?.pageSize ?? ((size: number) => `Show ${size} records`),
+    firstPage: i18n?.firstPage ?? 'First',
+    lastPage: i18n?.lastPage ?? 'Last',
+    previousPage: i18n?.previousPage ?? 'Previous page',
+    nextPage: i18n?.nextPage ?? 'Next page',
+    searchResults: i18n?.searchResults ?? ((count: number) => `${count} results found`),
+    retryText: i18n?.retryText ?? 'Retry',
+    loadErrorText: i18n?.loadErrorText ?? 'Error occurred while loading data',
+    noSelectionText: i18n?.noSelectionText ?? i18n?.selectedCount?.(0) ?? 'No selection',
+    searchLabel: i18n?.searchLabel ?? 'Search records',
+    gridLabel: i18n?.gridLabel ?? 'Record list',
+    removeTagLabel: i18n?.removeTagLabel ?? ((text: string) => `Remove ${text}`),
   };
   const title = modalTitle || texts.modalTitle;
 
@@ -189,14 +191,19 @@ export function LookupSelect<
     ? normalizePageSize(Math.ceil(virtualContainerHeight / virtualRowHeight) * 5) ?? 1
     : 1;
   const configuredPageSize = normalizePageSize(pageSize) ?? 20;
-  const [queryState, setQueryState] = React.useState(() => ({
+  const [queryState, setQueryState] = React.useState<{
+    configuredPageSize: number;
+    minimumPageSize: number;
+    requestedPageSize: number;
+    query: QueryState;
+  }>(() => ({
     configuredPageSize,
     minimumPageSize,
     requestedPageSize: configuredPageSize,
     query: {
       ...createQueryState(Math.max(configuredPageSize, minimumPageSize)),
       search: '',
-    } as QueryState,
+    },
   }));
   const { query } = queryState;
 
@@ -564,12 +571,11 @@ export function LookupSelect<
             className={classNames?.footer}
             style={styles?.footer}
             formatSelectedCount={texts.selectedCount}
-            noSelectionText={i18n?.noSelectionText ?? i18n?.selectedCount?.(0) ?? texts.noSelectionText}
+            noSelectionText={texts.noSelectionText}
           />
         )}
       </>
     );
-
   };
 
   // Generate theme class names
@@ -580,7 +586,7 @@ export function LookupSelect<
 
   // Generate inline theme styles
   const getThemeStyles = () => {
-    const themeStyles: Record<string, string> = {};
+    const themeStyles: PartStyle = {};
 
     if (theme) {
       if (theme.colorPrimary)
@@ -589,16 +595,16 @@ export function LookupSelect<
         themeStyles['--lookup-select-color-bg'] = theme.colorBg;
       if (theme.colorText)
         themeStyles['--lookup-select-color-text'] = theme.colorText;
-      if (theme.borderRadius)
+      if (theme.borderRadius !== undefined)
         themeStyles['--lookup-select-border-radius'] =
           typeof theme.borderRadius === 'number'
             ? `${theme.borderRadius}px`
             : theme.borderRadius;
-      if (theme.spacing)
+      if (theme.spacing !== undefined)
         themeStyles['--lookup-select-spacing'] = `${theme.spacing}px`;
     }
 
-    return { ...themeStyles, ...styles?.root } as React.CSSProperties;
+    return { ...themeStyles, ...styles?.root };
   };
 
   const statusAnnouncement = error ? `${texts.errorPrefix} ${error}`
@@ -628,7 +634,7 @@ export function LookupSelect<
         onRemoveTag={removeCommitted}
         triggerRef={setTriggerRef}
         dialogId={renderModal ? undefined : dialogId}
-        clearLabel={i18n?.clearText ?? 'Clear selection'}
+        clearLabel={texts.clearText}
         tagClassName={classNames?.tag}
         tagStyle={styles?.tag}
         removeTagLabel={texts.removeTagLabel}

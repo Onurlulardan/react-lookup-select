@@ -213,9 +213,11 @@ export function SearchInput({
   clearLabel = 'Clear filters',
   onClear,
 }: SearchInputProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
   return (
     <div className={`lookup-select__search ${className || ''}`}>
       <input
+        ref={inputRef}
         type="text"
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -225,7 +227,10 @@ export function SearchInput({
         data-autofocus
       />
       {value && onClear ? (
-        <button type="button" className="lookup-select__search-clear" aria-label={clearLabel} onClick={onClear}>
+        <button type="button" className="lookup-select__search-clear" aria-label={clearLabel} onClick={() => {
+          inputRef.current?.focus();
+          onClear();
+        }}>
           ×
         </button>
       ) : <div className="lookup-select__search-icon" aria-hidden="true">

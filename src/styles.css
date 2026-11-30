@@ -16,4 +16,6 @@
 @import "./shared/accessibility/accessibility.styles.css";
 @import "./features/grid/feedback.styles.css";
 @import "./features/grid/sticky-header.styles.css";
-@import "./features/lookup-select/responsive.styles.css";
+@import "./features/modal/responsive.styles.css";
+@import "./features/grid/responsive.styles.css";
+@import "./features/pagination/responsive.styles.css";

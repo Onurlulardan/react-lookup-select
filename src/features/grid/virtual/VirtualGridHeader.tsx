@@ -1,5 +1,5 @@
 import React from 'react';
-import { canSelectRow, getPageSelection } from '../../selection';
+import { getGridHeaderState } from '../grid-header-state';
 import type { GridProps } from '../grid.types';
 
 export function VirtualGridHeader<T>({
@@ -10,27 +10,9 @@ export function VirtualGridHeader<T>({
   selectAllLabel: string;
   sortColumnLabel: (title: string) => string;
 }) {
-  const isEligible = (row: T) => canSelectRow(row, mapper, selectableRow);
-  const handleSort = (columnKey: string) => {
-    if (onSort) {
-      const newSortDir =
-        currentSort?.sortBy === columnKey && currentSort.sortDir === 'asc'
-          ? 'desc'
-          : 'asc';
-      onSort(columnKey, newSortDir);
-    }
-  };
-
-  const getSortIcon = (columnKey: string) => {
-    if (currentSort?.sortBy !== columnKey) {
-      return '↕'; // Both directions
-    }
-    return currentSort.sortDir === 'asc' ? '↑' : '↓';
-  };
-
-  const pageSelection = mode === 'multiple'
-    ? getPageSelection(data, (row) => mapper.getId(row), isEligible, isRowSelected)
-    : undefined;
+  const { pageSelection, handleSort, getSortIcon, getAriaSort } = getGridHeaderState({
+    data, mode, mapper, selectableRow, isRowSelected, currentSort, onSort,
+  });
 
   return (
       <div className="lookup-select__grid-header" role="presentation">
@@ -57,9 +39,7 @@ export function VirtualGridHeader<T>({
                 <th
                   key={String(column.key)}
                   role="columnheader"
-                  aria-sort={currentSort?.sortBy === String(column.key)
-                     ? currentSort.sortDir === 'desc' ? 'descending' : 'ascending'
-                     : undefined}
+                  aria-sort={getAriaSort(String(column.key))}
                   className={`lookup-select__header-cell ${column.sortable ? 'lookup-select__header-cell--sortable' : ''}`}
                   style={{ width: column.width }}
                 >

@@ -1,0 +1,11 @@
+/* Mobile row and checkbox sizing. */
+@media (max-width: 767px) {
+  .lookup-select__grid-row {
+    min-height: 48px;
+  }
+
+  .lookup-select__checkbox {
+    width: 20px;
+    height: 20px;
+  }
+}

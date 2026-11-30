@@ -1,4 +1,5 @@
 import { extname, posix } from 'node:path';
+import { createImportResolver } from './import-resolution.mjs';
 import ts from 'typescript';
 import { scriptExtensions } from './source-files.mjs';
 
@@ -58,15 +59,20 @@ function resolveModule(file, specifier, files) {
   }
 }
 
-export function dependencyGraph(sources) {
+export function dependencyGraph(sources, root) {
   const graph = new Map();
+  const issues = [];
+  const resolveImport = createImportResolver(root, sources, resolveModule);
   for (const [file, source] of sources) {
-    const imports = moduleSpecifiers(file, source)
-      .map((specifier) => resolveModule(file, specifier, sources))
-      .filter(Boolean);
-    graph.set(file, new Set(imports));
+    const imports = new Set();
+    for (const specifier of moduleSpecifiers(file, source)) {
+      const result = resolveImport(file, specifier);
+      if (result.dependency) imports.add(result.dependency);
+      if (result.issue) issues.push(`${file} → ${specifier}: ${result.issue}`);
+    }
+    graph.set(file, imports);
   }
-  return graph;
+  return { graph, issues };
 }
 
 export function findCycles(graph) {

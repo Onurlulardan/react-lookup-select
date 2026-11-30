@@ -1,0 +1,7 @@
+/* Mobile pagination touch targets. */
+@media (max-width: 767px) {
+  .lookup-select__pagination-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

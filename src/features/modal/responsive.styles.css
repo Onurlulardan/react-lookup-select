@@ -1,4 +1,4 @@
-/* === MOBILE RESPONSIVE MODAL === */
+/* Responsive dialog layout. */
 @media (max-width: 767px) {
   .lookup-select__modal-overlay {
     align-items: flex-end;
@@ -16,21 +16,6 @@
   .lookup-select__modal-content {
     max-height: 55vh;
     overflow-y: auto;
-  }
-
-  /* Touch-friendly targets (WCAG 2.5.8: min 44px) */
-  .lookup-select__grid-row {
-    min-height: 48px;
-  }
-
-  .lookup-select__pagination-button {
-    min-width: 44px;
-    min-height: 44px;
-  }
-
-  .lookup-select__checkbox {
-    width: 20px;
-    height: 20px;
   }
 }
 

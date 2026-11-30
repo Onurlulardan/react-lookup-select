@@ -1,5 +1,5 @@
 import React from 'react';
-import { canSelectRow, getPageSelection } from '../selection';
+import { getGridHeaderState } from './grid-header-state';
 import type { GridProps } from './grid.types';
 
 export function GridHeader<T>({
@@ -10,34 +10,9 @@ export function GridHeader<T>({
     selectAllLabel: string;
     sortColumnLabel: (title: string) => string;
   }) {
-  const isEligible = (row: T) => canSelectRow(row, mapper, selectableRow);
-  const handleSort = (columnKey: string) => {
-    if (!onSort) return;
-
-    const currentSortBy = currentSort?.sortBy;
-    const currentSortDir = currentSort?.sortDir;
-
-    let newSortDir: 'asc' | 'desc' = 'asc';
-
-    if (currentSortBy === columnKey) {
-      // Same column - toggle direction
-      newSortDir = currentSortDir === 'asc' ? 'desc' : 'asc';
-    }
-
-    onSort(columnKey, newSortDir);
-  };
-
-  const getSortIcon = (columnKey: string) => {
-    if (currentSort?.sortBy !== columnKey) {
-      return '↕'; // Both directions
-    }
-
-    return currentSort.sortDir === 'asc' ? '↑' : '↓';
-  };
-
-  const pageSelection = mode === 'multiple'
-    ? getPageSelection(data, (row) => mapper.getId(row), isEligible, isRowSelected)
-    : undefined;
+  const { pageSelection, handleSort, getSortIcon, getAriaSort } = getGridHeaderState({
+    data, mode, mapper, selectableRow, isRowSelected, currentSort, onSort,
+  });
 
   return (
     <thead className="lookup-select__table-head">
@@ -72,9 +47,7 @@ export function GridHeader<T>({
             className="lookup-select__table-header"
             style={{ width: column.width }}
             scope="col"
-            aria-sort={currentSort?.sortBy === String(column.key)
-              ? currentSort?.sortDir === 'desc' ? 'descending' : 'ascending'
-              : undefined}
+            aria-sort={getAriaSort(String(column.key))}
           >
             <div className="lookup-select__table-header-content">
               {column.title}

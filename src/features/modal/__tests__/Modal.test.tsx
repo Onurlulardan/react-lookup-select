@@ -84,11 +84,11 @@ describe('Modal', () => {
 
   it('uses aria-labelledby with title id when no ariaLabelledBy prop', () => {
     render(<Modal {...defaultProps} isOpen={true} />);
-    const dialog = screen.getByRole('dialog');
-    expect(dialog).toHaveAttribute(
-      'aria-labelledby',
-      'lookup-select-modal-title'
-    );
+    const dialog = screen.getByRole('dialog', { name: 'Test Modal' });
+    const title = screen.getByRole('heading', { name: 'Test Modal' });
+    expect(title.id).not.toBe('');
+    expect(dialog).toHaveAttribute('aria-labelledby', title.id);
+    expect(dialog).toHaveAccessibleName('Test Modal');
   });
 });
 

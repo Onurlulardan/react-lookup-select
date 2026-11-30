@@ -16,8 +16,9 @@ for (const [file, source] of sources) {
   if (count > limit) oversized.push(`${file}: ${count} physical lines (limit ${limit}).`);
 }
 
-const modules = dependencyGraph(sources);
+const { graph: modules, issues: resolutionIssues } = dependencyGraph(sources, root);
 const { issues, features } = collectFeatureBoundaries(modules);
+issues.push(...resolutionIssues);
 for (const cycle of findCycles(modules)) issues.push(`Module cycle: ${cycle.join(' → ')}`);
 for (const cycle of findCycles(features)) issues.push(`Feature cycle: ${cycle.join(' → ')}`);
 

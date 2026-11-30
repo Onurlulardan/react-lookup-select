@@ -49,9 +49,7 @@ jobs:
       - name: Build local package
         run: npm run build
       - name: Install website dependencies
-        run: npm --prefix website install --no-audit --no-fund
-      - name: Export website lock for review
-        run: node -e 'const s=JSON.stringify(require("./website/package-lock.json")); for(let i=0;i<s.length;i+=5000) console.log("WEBSITE_LOCK_PART:"+(i/5000)+":"+s.slice(i,i+5000))'
+        run: npm --prefix website ci --no-audit --no-fund
       - name: Check website
         run: npm --prefix website run check
       - name: Build static website

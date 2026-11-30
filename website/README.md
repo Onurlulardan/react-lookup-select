@@ -5,7 +5,7 @@ From the repository root, use Node 22:
 ```sh
 npm ci
 npm run build
-npm --prefix website install
+npm --prefix website ci
 npm --prefix website run dev
 npm --prefix website run check
 npm --prefix website run build

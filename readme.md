@@ -74,7 +74,7 @@ npm run lint
 npx tsc --noEmit
 npx vitest run
 npm run build
-npm --prefix website install
+npm --prefix website ci
 npm run website:dev
 ```
 

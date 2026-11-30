@@ -123,11 +123,17 @@ export type SelectionOutput<
 export type ValueFormat = 'rows' | 'ids' | 'id-text';
 
 type ValueInputs<V> = {
+  /** Scalar or ordered list in either mode. First unique identity wins in single mode. */
   value?: V | readonly V[] | null;
+  /** Same normalization as value, read only at initialization. */
   defaultValue?: V | readonly V[] | null;
 };
 
-/** Applies to both value and defaultValue. The default input format is full domain rows. */
+/**
+ * Applies to value and defaultValue independently of returnShape.
+ * Use id-text to feed IdText output back into value, and rows to feed row output back.
+ * Custom projections require the consumer to retain rows or lookup identities separately.
+ */
 export type SelectionInputProps<T> =
   | ({ valueFormat?: 'rows' } & ValueInputs<T>)
   | ({ valueFormat: 'ids' } & ValueInputs<RowId>)
@@ -171,8 +177,10 @@ export type i18nStrings = {
   totalRecords?: (total: number) => string;
   /** Visible record range and filtered total for built-in pagination. */
   recordsInfo?: (start: number, end: number, total: number) => string;
-  /** Page size selector - "Show {size} records" */
+  /** Formats a page-size choice for custom pagination and footer renderers. */
   pageSize?: (size: number) => string;
+  /** Accessible label for a numbered page button. */
+  pageLabel?: (page: number) => string;
   /** First page - "First" */
   firstPage?: string;
   /** Last page - "Last" */
@@ -191,6 +199,9 @@ export type i18nStrings = {
   searchLabel?: string;
   gridLabel?: string;
   removeTagLabel?: (rowText: string) => string;
+  pendingSelection?: (count: number) => string;
+  hydrationRequired?: string;
+  clearPendingText?: string;
 };
 
 /**
@@ -221,6 +232,7 @@ export type ModalRenderProps<T> = {
   selectedCount: number;
   /** Total items count */
   totalCount: number;
+  pendingSelectedIds?: readonly RowId[];
 };
 
 export type GridRenderProps<T> = {
@@ -230,6 +242,8 @@ export type GridRenderProps<T> = {
   columns: ColumnDef<T>[];
   /** Selected row IDs */
   selectedIds: RowId[];
+  /** Selected IDs whose complete domain rows are unavailable. */
+  pendingSelectedIds?: readonly RowId[];
   /** Toggle a draft row. Additions honor eligibility; selected rows can always be removed. */
   onRowSelect: (row: T) => void;
   /** Toggle eligible IDs on the current page or filtered dataset. */
@@ -274,6 +288,7 @@ export type HeaderRenderProps<T> = {
   totalCount: number;
   /** Selected items count */
   selectedCount: number;
+  pendingSelectedIds?: readonly RowId[];
   /** Clear all selections callback */
   onClearAll: () => void;
   /** Modal title */
@@ -290,6 +305,11 @@ export type FooterRenderProps<T> = {
   i18n?: i18nStrings;
   /** Selected items count */
   selectedCount: number;
+  pendingSelectedIds?: readonly RowId[];
+  canConfirm?: boolean;
+  confirmationDisabledReason?: string;
+  /** Removes unresolved identities from the draft while retaining hydrated rows. */
+  onClearPending?: () => void;
   /** Total items count */
   totalCount: number;
   /** Confirm selection callback */
@@ -499,14 +519,12 @@ type LookupSelectBaseProps<T> = {
   onQueryChange?: (q: QueryState) => void;
   /** Modal close callback */
   onCancel?: () => void;
-  /** Modal internal selection change callback */
+  /** Draft selection or trigger action. Contains hydrated rows only, in selection order. */
   onSelectionChange?: (rows: T[]) => void;
 };
 
 /** Omitted mode and returnShape default to single and id-text. */
-export type LookupSelectProps<
-  T, M extends SelectMode = 'single', S extends ReturnShape = 'id-text', R = unknown,
-> = LookupSelectBaseProps<T> & SelectionInputProps<T> & {
+type OutputProps<T, M extends SelectMode, S extends ReturnShape, R> = {
   mode?: M;
   returnShape?: S;
   returnMap?: ReturnMap<T, R>;
@@ -516,3 +534,34 @@ export type LookupSelectProps<
   & ('custom' extends S
     ? { returnShape: S; returnMap: ReturnMap<T, R> }
     : { returnMap?: never } & ('id-text' extends S ? unknown : { returnShape: S }));
+
+type StandardOutputProps<T> =
+  | OutputProps<T, 'single', 'id-text', never>
+  | OutputProps<T, 'multiple', 'id-text', never>
+  | OutputProps<T, 'single', 'row', never>
+  | OutputProps<T, 'multiple', 'row', never>;
+
+export type LookupSelectTypedProps<T, M extends SelectMode, S extends ReturnShape, R> =
+  LookupSelectBaseProps<T> & SelectionInputProps<T> & OutputProps<T, M, S, R>;
+
+/** With only T supplied, accepts the four standard mode and return-shape combinations. */
+export type LookupSelectProps<
+  T, M extends SelectMode = never, S extends ReturnShape = never, R = unknown,
+> = LookupSelectBaseProps<T> & SelectionInputProps<T> & (
+  [M, S] extends [never, never] ? StandardOutputProps<T> :
+    OutputProps<T, [M] extends [never] ? 'single' : M, [S] extends [never] ? 'id-text' : S, R>
+);
+
+// Only the implementation sees the aggregate output. Public overloads enforce
+// the callback and discriminator pairing before the implementation dispatches.
+type RuntimeOutputCallback<T, R> = {
+  callback(value: SelectionOutput<T, SelectMode, ReturnShape, R>): void;
+}['callback'];
+
+export type LookupSelectRuntimeProps<T, R> = LookupSelectBaseProps<T> & SelectionInputProps<T> & {
+  mode?: SelectMode;
+  returnShape?: ReturnShape;
+  returnMap?: ReturnMap<T, R>;
+  onChange?: RuntimeOutputCallback<T, R>;
+  onConfirm?: RuntimeOutputCallback<T, R>;
+};

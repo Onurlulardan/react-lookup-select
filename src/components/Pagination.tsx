@@ -17,7 +17,6 @@ interface PaginationProps {
     recordsInfo?: (start: number, end: number, total: number) => string;
     firstPage?: string;
     lastPage?: string;
-    pageSizeLabel?: (size: number) => string;
   };
 }
 
@@ -72,7 +71,6 @@ export function Pagination({
 
   return (
     <div className={`lookup-select__pagination ${className || ''}`}>
-      {i18n?.pageSizeLabel && <span className="lookup-select__sr-only">{i18n.pageSizeLabel(pageSize)}</span>}
       <div className="lookup-select__pagination-info">
         {totalCount > 0
           ? (i18n?.recordsInfo
@@ -109,7 +107,7 @@ export function Pagination({
           const pageNum = page;
           const boundaryLabel = pageNum === 1 ? i18n?.firstPage
             : pageNum === totalPages ? i18n?.lastPage : undefined;
-          const pageLabel = i18n?.pageLabel?.(pageNum) ?? `Page ${pageNum}`;
+          const pageLabel = i18n?.pageLabel?.(pageNum);
           return (
             <button
               key={pageNum}
@@ -119,7 +117,8 @@ export function Pagination({
                 ${currentPage === pageNum ? 'lookup-select__pagination-button--active' : ''}
               `}
               onClick={() => onPageChange(pageNum)}
-              aria-label={boundaryLabel ? `${boundaryLabel}, ${pageLabel}` : pageLabel}
+              aria-label={boundaryLabel && pageLabel ? `${boundaryLabel}, ${pageLabel}`
+                : boundaryLabel ?? pageLabel ?? `Page ${pageNum}`}
               aria-current={currentPage === pageNum ? 'page' : undefined}
             >
               {pageNum}

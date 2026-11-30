@@ -11,6 +11,9 @@ interface TriggerProps<T> {
   isOpen: boolean;
   onToggle: () => void;
   selectedItems: T[];
+  selectedCount?: number;
+  pendingSelectionLabel?: string;
+  removeDisabledReason?: string;
   placeholder?: string;
   icon?: React.ReactNode;
   mapper: ValueMapper<T>;
@@ -141,6 +144,9 @@ export function Trigger<T>({
   isOpen,
   onToggle,
   selectedItems,
+  selectedCount = selectedItems.length,
+  pendingSelectionLabel,
+  removeDisabledReason,
   placeholder = 'Please select',
   icon,
   mapper,
@@ -160,22 +166,26 @@ export function Trigger<T>({
   const selectedValue =
     mode === 'single' ? selectedItems[0] ?? null : selectedItems;
 
-  const label = selectedItems.length > 0 ? selectedItems.map((item) => mapper.getText(item)).join(', ') : placeholder;
+  const label = [...selectedItems.map((item) => mapper.getText(item)), pendingSelectionLabel]
+    .filter(Boolean).join(', ') || placeholder;
 
   // Use custom trigger if available
   if (renderTrigger) {
     return (
-      <CustomTrigger
-        isOpen={isOpen}
-        onToggle={onToggle}
-        className={className}
-        style={style}
-        triggerRef={triggerRef}
-        dialogId={dialogId}
-        label={label}
-      >
-        {renderTrigger(selectedValue)}
-      </CustomTrigger>
+      <>
+        <CustomTrigger
+          isOpen={isOpen}
+          onToggle={onToggle}
+          className={className}
+          style={style}
+          triggerRef={triggerRef}
+          dialogId={dialogId}
+          label={label}
+        >
+          {renderTrigger(selectedValue)}
+        </CustomTrigger>
+        {pendingSelectionLabel && <span>{pendingSelectionLabel}</span>}
+      </>
     );
   }
 
@@ -198,7 +208,7 @@ export function Trigger<T>({
       />
       <div className="lookup-select__trigger-content">
         {selectedItems.length === 0 ? (
-          <span className="lookup-select__placeholder">{placeholder}</span>
+          <span className="lookup-select__placeholder">{pendingSelectionLabel ?? placeholder}</span>
         ) : mode === 'single' ? (
           <span className="lookup-select__selected-text">
             {mapper.getText(selectedItems[0])}
@@ -215,6 +225,8 @@ export function Trigger<T>({
                 <button
                   type="button"
                   className="lookup-select__tag-remove"
+                  disabled={Boolean(removeDisabledReason)}
+                  title={removeDisabledReason}
                   onClick={(e) => {
                     e.stopPropagation();
                     onRemoveTag?.(item);
@@ -230,13 +242,14 @@ export function Trigger<T>({
                 +{selectedItems.length - 3} more
               </span>
             )}
+            {pendingSelectionLabel && <span>{pendingSelectionLabel}</span>}
           </div>
         )}
       </div>
 
       <div className="lookup-select__trigger-actions">
         {/* Clear button - only show if there are selections */}
-        {selectedItems.length > 0 && onClear && (
+        {selectedCount > 0 && onClear && (
           <button
             type="button"
             className="lookup-select__clear-button"

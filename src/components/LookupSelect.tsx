@@ -1,5 +1,7 @@
 import React from 'react';
-import type { LookupSelectProps, QueryState, ReturnShape, SelectMode } from '../internal/types';
+import type {
+  LookupSelectProps, LookupSelectRuntimeProps, LookupSelectTypedProps, QueryState, ReturnShape, SelectMode,
+} from '../internal/types';
 import { useCommitEffect, useLookupSelectState } from '../internal/state';
 import { isConfirmShortcut } from '../hooks/useAccessibility';
 import { hasActiveDialog } from '../internal/modalStack';
@@ -89,7 +91,9 @@ function CustomModalContent({ isOpen, onConfirm, selection, status, children }: 
  */
 export function LookupSelect<
   T, M extends SelectMode = 'single', S extends ReturnShape = 'id-text', R = unknown,
->(props: LookupSelectProps<T, M, S, R>) {
+>(props: LookupSelectTypedProps<T, M, S, R>): React.JSX.Element;
+export function LookupSelect<T>(props: LookupSelectProps<T>): React.JSX.Element;
+export function LookupSelect<T, R>(props: LookupSelectRuntimeProps<T, R>) {
   const rootRef = React.useRef<HTMLDivElement>(null);
   const triggerRef = React.useRef<HTMLElement | null>(null);
   const setTriggerRef = React.useCallback((element: HTMLElement | null) => {
@@ -99,7 +103,6 @@ export function LookupSelect<
   const {
     columns,
     mapper,
-    mode = 'single',
     data,
     dataSource,
     variant = 'default',
@@ -126,6 +129,7 @@ export function LookupSelect<
     virtualContainerHeight = 400,
     virtualThreshold = 100,
   } = props;
+  const mode: SelectMode = props.mode ?? 'single';
 
   const [serverResult, setServerResult] = React.useState<{
     source: NonNullable<typeof dataSource>;
@@ -142,17 +146,24 @@ export function LookupSelect<
     openModal,
     committedRows,
     draftRows,
+    draftCount,
+    committedCount,
+    committedPendingCount,
+    pendingSelectedIds,
+    canConfirm,
+    canRemoveCommitted,
     selectedIds,
     toggleRowSelection,
     togglePageSelection,
     clearSelections,
+    clearPendingSelections,
     clearCommitted,
     removeCommitted,
     isEligible,
     isRowSelected,
     confirmSelection,
     cancelSelection,
-  } = useLookupSelectState<T, M, S, R>(props, sourceResult?.rows);
+  } = useLookupSelectState<T, R>(props, sourceResult?.rows);
 
   const texts = {
     triggerPlaceholder: i18n?.triggerPlaceholder ?? 'Please select',
@@ -175,6 +186,7 @@ export function LookupSelect<
     recordsInfo: i18n?.recordsInfo ?? ((start: number, end: number, total: number) =>
       `${start}-${end} / ${i18n?.totalRecords?.(total) ?? `${total} records`}`),
     pageSize: i18n?.pageSize ?? ((size: number) => `Show ${size} records`),
+    pageLabel: i18n?.pageLabel ?? ((page: number) => `Page ${page}`),
     firstPage: i18n?.firstPage ?? 'First',
     lastPage: i18n?.lastPage ?? 'Last',
     previousPage: i18n?.previousPage ?? 'Previous page',
@@ -186,8 +198,14 @@ export function LookupSelect<
     searchLabel: i18n?.searchLabel ?? 'Search records',
     gridLabel: i18n?.gridLabel ?? 'Record list',
     removeTagLabel: i18n?.removeTagLabel ?? ((text: string) => `Remove ${text}`),
+    pendingSelection: i18n?.pendingSelection ?? ((count: number) => `${count} awaiting record details`),
+    hydrationRequired: i18n?.hydrationRequired ??
+      'Wait for record details, or clear or replace the pending selection before applying.',
+    clearPendingText: i18n?.clearPendingText ?? 'Clear pending selection',
   };
   const title = modalTitle || texts.modalTitle;
+  const confirmationDisabledReason = canConfirm ? undefined : texts.hydrationRequired;
+  const pendingLabel = pendingSelectedIds.length > 0 ? texts.pendingSelection(pendingSelectedIds.length) : undefined;
 
   const minimumPageSize = dataSource && virtualization
     ? normalizePageSize(Math.ceil(virtualContainerHeight / virtualRowHeight) * 5) ?? 1
@@ -461,7 +479,8 @@ export function LookupSelect<
     searchValue,
     onSearchChange: handleSearchChange,
     totalCount,
-    selectedCount: draftRows.length,
+    selectedCount: draftCount,
+    pendingSelectedIds,
     onClearAll: clearSelections,
     title,
     onClose: cancelSelection,
@@ -474,7 +493,11 @@ export function LookupSelect<
   const renderModalContent = () => {
     const customFooter = renderFooter?.({
       ...paginationProps,
-      selectedCount: draftRows.length,
+      selectedCount: draftCount,
+      pendingSelectedIds,
+      canConfirm,
+      confirmationDisabledReason,
+      onClearPending: pendingSelectedIds.length > 0 ? clearPendingSelections : undefined,
       onConfirm: confirmSelection,
       onCancel: cancelSelection,
       mode,
@@ -510,6 +533,7 @@ export function LookupSelect<
                 data: currentData,
                 columns,
                 selectedIds: Array.from(selectedIds),
+                pendingSelectedIds,
                 onRowSelect: toggleRowSelection,
                 onSelectAll:
                   mode === 'multiple' ? () => togglePageSelection(currentData) : undefined,
@@ -547,8 +571,7 @@ export function LookupSelect<
                 nextPage: i18n?.nextPage,
                 firstPage: i18n?.firstPage,
                 lastPage: i18n?.lastPage,
-                pageSizeLabel: i18n?.pageSize,
-                pageLabel: i18n?.paginationInfo && ((pageNum) => texts.paginationInfo(pageNum, totalPages)),
+                pageLabel: i18n?.pageLabel ?? (i18n?.paginationInfo && ((pageNum) => texts.paginationInfo(pageNum, totalPages))),
                 recordsInfo: texts.recordsInfo,
               }}
             />
@@ -568,7 +591,12 @@ export function LookupSelect<
             onCancel={cancelSelection}
             confirmText={texts.confirmText}
             cancelText={texts.cancelText}
-            selectedCount={draftRows.length}
+            selectedCount={draftCount}
+            canConfirm={canConfirm}
+            confirmationDisabledReason={confirmationDisabledReason}
+            pendingSelectionLabel={pendingLabel}
+            clearPendingText={texts.clearPendingText}
+            onClearPending={pendingSelectedIds.length > 0 ? clearPendingSelections : undefined}
             className={classNames?.footer}
             style={styles?.footer}
             formatSelectedCount={texts.selectedCount}
@@ -610,9 +638,12 @@ export function LookupSelect<
 
   const statusAnnouncement = error ? `${texts.errorPrefix} ${error}`
     : loading ? texts.loadingText : texts.searchResults(totalCount);
-  const selectionAnnouncement = mode === 'single' && draftRows.length > 0
-    ? `${texts.selectedCount(draftRows.length)}: ${mapper.getText(draftRows[0])}`
-    : texts.selectedCount(draftRows.length);
+  const selectionAnnouncement = [
+    mode === 'single' && draftRows.length > 0
+      ? `${texts.selectedCount(draftCount)}: ${mapper.getText(draftRows[0])}`
+      : texts.selectedCount(draftCount),
+    pendingLabel,
+  ].filter(Boolean).join('. ');
 
   return (
     <div
@@ -624,6 +655,9 @@ export function LookupSelect<
         isOpen={modalOpen}
         onToggle={openModal}
         selectedItems={committedRows}
+        selectedCount={committedCount}
+        pendingSelectionLabel={committedPendingCount > 0 ? texts.pendingSelection(committedPendingCount) : undefined}
+        removeDisabledReason={canRemoveCommitted ? undefined : texts.hydrationRequired}
         placeholder={texts.triggerPlaceholder}
         icon={icon}
         mapper={mapper}
@@ -665,7 +699,8 @@ export function LookupSelect<
           loading,
           error,
           query,
-          selectedCount: draftRows.length,
+          selectedCount: draftCount,
+          pendingSelectedIds,
           totalCount,
         })
       ) : (

@@ -1,0 +1,5 @@
+.lookup-select__custom-trigger:has(.lookup-select__custom-trigger-fallback:focus-visible) {
+  outline: 2px solid var(--lookup-select-color-border-focus);
+  outline-offset: 2px;
+}
+

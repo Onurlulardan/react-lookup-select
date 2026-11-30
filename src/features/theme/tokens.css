@@ -1,0 +1,82 @@
+/* Basic styles for react-lookup-select */
+
+:root {
+  /* === CORE COLORS === */
+  --lookup-select-color-primary: #0066cc;
+  --lookup-select-color-primary-hover: #0052a3;
+  --lookup-select-color-primary-active: #004085;
+  --lookup-select-color-bg: #ffffff;
+  --lookup-select-color-bg-secondary: #f8f9fa;
+  --lookup-select-color-bg-hover: #f3f4f6;
+  --lookup-select-color-text: #333333;
+  --lookup-select-color-text-secondary: #6b7280;
+  --lookup-select-color-text-muted: #9ca3af;
+  --lookup-select-color-border: #d1d5db;
+  --lookup-select-color-border-focus: var(--lookup-select-color-primary);
+  --lookup-select-color-border-hover: #9ca3af;
+  --lookup-select-color-error: #dc2626;
+  --lookup-select-color-success: #16a34a;
+  --lookup-select-color-warning: #d97706;
+
+  /* === LAYOUT === */
+  --lookup-select-border-radius: 6px;
+  --lookup-select-border-radius-sm: 4px;
+  --lookup-select-border-radius-lg: 8px;
+  --lookup-select-border-width: 1px;
+  --lookup-select-spacing: 8px;
+  --lookup-select-spacing-sm: 4px;
+  --lookup-select-spacing-lg: 12px;
+  --lookup-select-spacing-xl: 16px;
+
+  /* === TYPOGRAPHY === */
+  --lookup-select-font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+  --lookup-select-font-size: 14px;
+  --lookup-select-font-size-sm: 12px;
+  --lookup-select-font-size-lg: 16px;
+  --lookup-select-font-weight: 400;
+  --lookup-select-font-weight-medium: 500;
+  --lookup-select-font-weight-semibold: 600;
+  --lookup-select-line-height: 1.4;
+
+  /* === SHADOWS === */
+  --lookup-select-shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --lookup-select-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
+  --lookup-select-shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+  --lookup-select-shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+
+  /* === TRANSITIONS === */
+  --lookup-select-transition-duration: 150ms;
+  --lookup-select-transition-timing: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* === Z-INDEX === */
+  --lookup-select-z-index-dropdown: 1000;
+  --lookup-select-z-index-modal: 1050;
+  --lookup-select-z-index-overlay: 1040;
+
+  /* === COMPONENT SPECIFIC === */
+  /* Trigger */
+  --lookup-select-trigger-height: 36px;
+  --lookup-select-trigger-padding-x: calc(var(--lookup-select-spacing) * 1.5);
+  --lookup-select-trigger-padding-y: var(--lookup-select-spacing);
+  --lookup-select-trigger-gap: var(--lookup-select-spacing-sm);
+  
+  /* Modal */
+  --lookup-select-modal-width: 600px;
+  --lookup-select-modal-max-height: 500px;
+  --lookup-select-modal-padding: var(--lookup-select-spacing-xl);
+  
+  /* Grid */
+  --lookup-select-grid-row-height: 40px;
+  --lookup-select-grid-header-height: 44px;
+  --lookup-select-grid-cell-padding-x: var(--lookup-select-spacing-lg);
+  --lookup-select-grid-cell-padding-y: var(--lookup-select-spacing);
+  
+  /* Pagination */
+  --lookup-select-pagination-button-size: 28px;
+  --lookup-select-pagination-gap: var(--lookup-select-spacing-sm);
+  
+  /* Search */
+  --lookup-select-search-height: 36px;
+  --lookup-select-search-padding-x: var(--lookup-select-spacing-lg);
+}
+

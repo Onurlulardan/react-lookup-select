@@ -1,41 +1,11 @@
-// Main export file for react-lookup-select
-export { LookupSelect } from './components/LookupSelect';
-
-// Public API Types - according to project.md Section 2
-export type {
-  // Main Props Interface
-  LookupSelectProps,
-
-  // Core Types
-  SelectMode,
-  RowId,
-  IdText,
-  SelectionOutput,
-  SelectionInputProps,
-  ValueFormat,
-  ColumnDef,
-  QueryState,
-  DataSourceResult,
-  DataSourceFn,
-  ValueMapper,
-  ReturnShape,
-  ReturnMap,
-  VirtualizationConfig,
-
-  // Theming and Customization
-  i18nStrings,
-  ClassNames,
-  Styles,
-  PartStyle,
-  ThemeTokens,
-  Theme,
-  Size,
-
-  // Render Props Interfaces
-  ModalRenderProps,
-  GridRenderProps,
-  HeaderRenderProps,
-  FooterRenderProps,
-  SearchRenderProps,
-  PaginationRenderProps,
-} from './internal/types';
+export { LookupSelect } from './features/lookup-select';
+export type { LookupSelectProps } from './features/lookup-select';
+export type { SelectMode, RowId, IdText, SelectionOutput, SelectionInputProps, ValueFormat, ValueMapper, ReturnShape, ReturnMap } from './features/selection';
+export type { ColumnDef, VirtualizationConfig, GridRenderProps } from './features/grid';
+export type { QueryState } from './features/query';
+export type { DataSourceResult, DataSourceFn } from './features/data-source';
+export type { i18nStrings } from './features/localization';
+export type { ClassNames, Styles, PartStyle, ThemeTokens, Theme, Size } from './features/theme';
+export type { ModalRenderProps, HeaderRenderProps, FooterRenderProps } from './features/modal';
+export type { SearchRenderProps } from './features/search';
+export type { PaginationRenderProps } from './features/pagination';

@@ -1,0 +1,66 @@
+.lookup-select__modal {
+  position: relative;
+  isolation: isolate;
+  background: var(--lookup-select-color-bg);
+  border-radius: var(--lookup-select-border-radius-lg);
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+  max-width: 720px;
+  width: 95%;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+  overflow: visible;
+  padding: 24px;
+  margin: auto;
+}
+
+.lookup-select__modal-portal-host {
+  position: absolute;
+  inset: 0;
+  z-index: var(--lookup-select-z-index-dropdown);
+  pointer-events: none;
+}
+
+:where(.lookup-select__modal-portal-host > *) {
+  pointer-events: auto;
+}
+
+.lookup-select__modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 0 var(--lookup-select-spacing-lg) 0;
+  border-bottom: 1px solid var(--lookup-select-color-border);
+  flex-shrink: 0;
+  margin-bottom: var(--lookup-select-spacing-lg);
+}
+
+.lookup-select__modal-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.lookup-select__modal-close {
+  background: none;
+  border: none;
+  font-size: 24px;
+  cursor: pointer;
+  color: #6b7280;
+  padding: 4px;
+  border-radius: 4px;
+}
+
+.lookup-select__modal-close:hover {
+  background: var(--lookup-select-color-hover);
+  color: var(--lookup-select-color-text);
+}
+
+.lookup-select__modal-body {
+  flex: 1;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0; /* Important for flex child to be scrollable */
+}
+

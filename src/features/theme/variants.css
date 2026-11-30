@@ -1,0 +1,62 @@
+/* === THEME VARIANTS === */
+
+/* Dark Theme */
+.lookup-select--theme-dark {
+  --lookup-select-color-primary: #3b82f6;
+  --lookup-select-color-primary-hover: #2563eb;
+  --lookup-select-color-primary-active: #1d4ed8;
+  --lookup-select-color-bg: #1f2937;
+  --lookup-select-color-bg-secondary: #374151;
+  --lookup-select-color-bg-hover: #374151;
+  --lookup-select-color-text: #f9fafb;
+  --lookup-select-color-text-secondary: #d1d5db;
+  --lookup-select-color-text-muted: #9ca3af;
+  --lookup-select-color-border: #4b5563;
+  --lookup-select-color-border-focus: var(--lookup-select-color-primary);
+  --lookup-select-color-border-hover: #6b7280;
+  --lookup-select-color-error: #ef4444;
+  --lookup-select-color-success: #10b981;
+  --lookup-select-color-warning: #f59e0b;
+}
+
+/* Minimal Theme */
+.lookup-select--theme-minimal {
+  --lookup-select-color-primary: #000000;
+  --lookup-select-color-primary-hover: #1f2937;
+  --lookup-select-color-primary-active: #374151;
+  --lookup-select-color-bg: #ffffff;
+  --lookup-select-color-bg-secondary: #ffffff;
+  --lookup-select-color-bg-hover: #f9fafb;
+  --lookup-select-color-text: #000000;
+  --lookup-select-color-text-secondary: #4b5563;
+  --lookup-select-color-text-muted: #9ca3af;
+  --lookup-select-color-border: #e5e7eb;
+  --lookup-select-color-border-focus: #000000;
+  --lookup-select-color-border-hover: #d1d5db;
+  --lookup-select-border-radius: 0px;
+  --lookup-select-border-radius-sm: 0px;
+  --lookup-select-border-radius-lg: 0px;
+  --lookup-select-shadow-sm: none;
+  --lookup-select-shadow: none;
+  --lookup-select-shadow-md: none;
+  --lookup-select-shadow-lg: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
+}
+
+/* Compact Theme */
+.lookup-select--theme-compact {
+  --lookup-select-spacing: 6px;
+  --lookup-select-spacing-sm: 3px;
+  --lookup-select-spacing-lg: 9px;
+  --lookup-select-spacing-xl: 12px;
+  --lookup-select-font-size: 13px;
+  --lookup-select-font-size-sm: 11px;
+  --lookup-select-font-size-lg: 14px;
+  --lookup-select-trigger-height: 32px;
+  --lookup-select-grid-row-height: 36px;
+  --lookup-select-grid-header-height: 40px;
+  --lookup-select-modal-padding: var(--lookup-select-spacing-lg);
+  --lookup-select-border-radius: 4px;
+  --lookup-select-border-radius-sm: 2px;
+  --lookup-select-border-radius-lg: 6px;
+}
+

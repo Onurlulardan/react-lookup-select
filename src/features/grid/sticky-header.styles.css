@@ -1,0 +1,12 @@
+/* === STICKY GRID HEADER === */
+.lookup-select__table thead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background-color: var(--lookup-select-color-bg-secondary);
+}
+
+.lookup-select__table thead th {
+  border-bottom: 2px solid var(--lookup-select-color-border);
+}
+

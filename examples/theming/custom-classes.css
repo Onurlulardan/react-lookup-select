@@ -1,0 +1,19 @@
+.my-custom-lookup {
+  --lookup-select-color-primary: #10b981;
+  --lookup-select-border-radius: 8px;
+  --lookup-select-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+}
+
+.my-custom-trigger {
+  border: 2px solid #10b981;
+  background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+}
+
+.my-custom-modal {
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.my-custom-grid {
+  --lookup-select-grid-row-height: 48px;
+}

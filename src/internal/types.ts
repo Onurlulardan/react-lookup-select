@@ -169,6 +169,8 @@ export type i18nStrings = {
   paginationInfo?: (current: number, total: number) => string;
   /** Total record count - "{total} records" */
   totalRecords?: (total: number) => string;
+  /** Visible record range and filtered total for built-in pagination. */
+  recordsInfo?: (start: number, end: number, total: number) => string;
   /** Page size selector - "Show {size} records" */
   pageSize?: (size: number) => string;
   /** First page - "First" */
@@ -346,11 +348,6 @@ export type PaginationRenderProps = {
 };
 
 /**
- * @deprecated Use render props (renderTrigger, renderModal, renderGrid) instead.
- * Removed: component overrides were declared but never implemented.
- */
-
-/**
  * CSS class names - class override for each part
  */
 export type ClassNames = {
@@ -374,7 +371,9 @@ export type ClassNames = {
   tag?: string;
 };
 
-export type PartStyle = CSSProperties & { [name: `--${string}`]: string | number | undefined };
+export type PartStyle = CSSProperties | (CSSProperties & {
+  [name: `--${string}`]: string | number | undefined;
+});
 
 /**
  * Inline style injection areas
@@ -454,13 +453,13 @@ type LookupSelectBaseProps<T> = {
   renderModal?: (props: ModalRenderProps<T>) => ReactNode;
   /** Custom grid render function */
   renderGrid?: (props: GridRenderProps<T>) => ReactNode;
-  /** Custom header render function */
+  /** Replaces the default title and close control. Search is rendered separately. */
   renderHeader?: (props: HeaderRenderProps<T>) => ReactNode;
   /** Custom footer render function */
   renderFooter?: (props: FooterRenderProps<T>) => ReactNode;
   /** Custom search input render function */
   renderSearch?: (props: SearchRenderProps) => ReactNode;
-  /** Custom pagination render function */
+  /** Custom pagination controls. Supplying this renderer also enables paging for local data. */
   renderPagination?: (props: PaginationRenderProps) => ReactNode;
 
   // === Grid Behavior ===

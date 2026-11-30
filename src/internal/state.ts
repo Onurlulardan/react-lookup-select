@@ -95,7 +95,9 @@ export function useLookupSelectState<
 
   const [uncontrolled, setUncontrolled] = useState(() => {
     const initial = value === undefined ? readSelection<T>(props, 'defaultValue') : { rows: [], ids: [] };
-    return { rows: initial.rows, pending: initial.ids };
+    const order = new Map<RowId, number>();
+    initial.ids.forEach((id, index) => { if (!order.has(id)) order.set(id, index); });
+    return { rows: initial.rows, pending: initial.ids, order };
   });
   const [lastControlledRows, setLastControlledRows] = useState<T[]>([]);
   const [proposedRows, setProposedRows] = useState<T[]>([]);
@@ -122,6 +124,13 @@ export function useLookupSelectState<
   const uncontrolledInput = hydration?.rows.length
     ? [...uncontrolled.rows, ...hydration.rows]
     : uncontrolled.rows;
+  if (hydration?.rows.length && mode === 'multiple') {
+    const position = (row: T) => {
+      const id = readRowId(row, mapper);
+      return id === undefined ? Infinity : uncontrolled.order.get(id) ?? Infinity;
+    };
+    uncontrolledInput.sort((left, right) => position(left) - position(right));
+  }
   const selectedInput = !controlled ? uncontrolledInput
     : sameRows(controlledRows, lastControlledRows) ? lastControlledRows : controlledRows;
   const committed = useMemo(() => normalize(selectedInput), [normalize, selectedInput]);
@@ -137,7 +146,11 @@ export function useLookupSelectState<
       : hydration?.pending ?? uncontrolled.pending;
     if (!sameRows(uncontrolled.rows, committedRows) ||
         pending.length !== uncontrolled.pending.length) {
-      setUncontrolled({ ...uncontrolled, rows: committedRows, pending });
+      setUncontrolled({
+        rows: committedRows,
+        pending,
+        order: pending.length ? uncontrolled.order : new Map(),
+      });
     }
   }
 
@@ -210,7 +223,7 @@ export function useLookupSelectState<
 
   const commitSelection = (rows: T[]) => {
     const mapped = mapReturnValue<T, M, S, R>(rows, props);
-    if (!controlled) setUncontrolled({ ...uncontrolled, rows, pending: [] });
+    if (!controlled) setUncontrolled({ rows, pending: [], order: new Map() });
     else setProposedRows(rows);
     onChange?.(mapped);
     return mapped;

@@ -1,5 +1,5 @@
 import React from 'react';
-import type { LookupSelectProps, PartStyle, QueryState, ReturnShape, SelectMode } from '../internal/types';
+import type { LookupSelectProps, QueryState, ReturnShape, SelectMode } from '../internal/types';
 import { useCommitEffect, useLookupSelectState } from '../internal/state';
 import { isConfirmShortcut } from '../hooks/useAccessibility';
 import { hasActiveDialog } from '../internal/modalStack';
@@ -172,6 +172,8 @@ export function LookupSelect<
     closeModalLabel: i18n?.closeModalLabel ?? 'Close modal',
     paginationInfo: i18n?.paginationInfo ?? ((current: number, total: number) => `Page ${current} / ${total}`),
     totalRecords: i18n?.totalRecords ?? ((total: number) => `${total} records`),
+    recordsInfo: i18n?.recordsInfo ?? ((start: number, end: number, total: number) =>
+      `${start}-${end} / ${i18n?.totalRecords?.(total) ?? `${total} records`}`),
     pageSize: i18n?.pageSize ?? ((size: number) => `Show ${size} records`),
     firstPage: i18n?.firstPage ?? 'First',
     lastPage: i18n?.lastPage ?? 'Last',
@@ -547,8 +549,7 @@ export function LookupSelect<
                 lastPage: i18n?.lastPage,
                 pageSizeLabel: i18n?.pageSize,
                 pageLabel: i18n?.paginationInfo && ((pageNum) => texts.paginationInfo(pageNum, totalPages)),
-                recordsInfo: i18n?.totalRecords && ((start, end, total) =>
-                  `${start}–${end} / ${texts.totalRecords(total)}`),
+                recordsInfo: texts.recordsInfo,
               }}
             />
           )}
@@ -586,7 +587,7 @@ export function LookupSelect<
 
   // Generate inline theme styles
   const getThemeStyles = () => {
-    const themeStyles: PartStyle = {};
+    const themeStyles: Record<`--${string}`, string> = {};
 
     if (theme) {
       if (theme.colorPrimary)

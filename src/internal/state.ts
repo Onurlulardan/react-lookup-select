@@ -26,26 +26,46 @@ function isId(value: unknown): value is string | number {
 function getMappedId(value: unknown): string | number | undefined {
   if (typeof value === 'object' && value !== null &&
       'id' in value && isId(value.id) && 'text' in value &&
-      typeof value.text === 'string' && Object.keys(value).length === 2) {
+      typeof value.text === 'string') {
     return value.id;
   }
 }
 
-function resolveValue<T>(
-  value: T | T[] | null | undefined,
+function valueInputs<T>(value: T | T[] | null | undefined): T[] {
+  return value == null ? [] : Array.isArray(value) ? value : [value];
+}
+
+function resolveValues<T>(
+  inputs: T[],
   mapper: ValueMapper<T>,
   resolveMappedPair: boolean,
   ...knownRows: (T[] | undefined)[]
-): T[] {
-  const inputs: T[] = value == null ? [] : Array.isArray(value) ? value : [value];
+) {
+  const resolved: T[] = [];
+  const pending: T[] = [];
   let rowsById: Map<string | number, T> | undefined;
 
-  return inputs.flatMap((row) => {
-    if (row == null) return [];
-
-    // The standard mapped pair must resolve to a real row before reaching a mapper.
+  for (const row of inputs) {
+    if (row == null) continue;
     const mappedId = resolveMappedPair ? getMappedId(row) : undefined;
     const lookupId = mappedId ?? (isId(row) ? row : undefined);
+
+    // A valid full row takes priority even if it looks like legacy mapped output.
+    if (readRowId(row, mapper) !== undefined) {
+      if (lookupId === undefined) {
+        resolved.push(row);
+        continue;
+      }
+      try {
+        if (typeof mapper.getText(row) === 'string') {
+          resolved.push(row);
+          continue;
+        }
+      } catch {
+        // The mapper cannot read this as a row. Try legacy lookup below.
+      }
+    }
+
     if (lookupId !== undefined) {
       if (!rowsById) {
         rowsById = new Map();
@@ -57,13 +77,11 @@ function resolveValue<T>(
         }
       }
       const known = rowsById.get(lookupId);
-      if (known !== undefined) return [known];
-      if (mappedId !== undefined) return [];
+      if (known !== undefined) resolved.push(known);
+      else pending.push(row);
     }
-
-    // Other values follow the public full-row input contract.
-    return readRowId(row, mapper) === undefined ? [] : [row];
-  });
+  }
+  return { resolved, pending };
 }
 
 export function useLookupSelectState<T>(
@@ -96,24 +114,40 @@ export function useLookupSelectState<T>(
   }, [open, onOpenChange]);
   const openModal = useCallback(() => handleModalOpenChange(true), [handleModalOpenChange]);
 
-  const [internalRows, setInternalRows] = useState(() =>
-    value === undefined
-      ? resolveValue(defaultValue, mapper, returnShape === 'id-text', data)
-      : []
-  );
+  const [uncontrolled, setUncontrolled] = useState<{
+    rows: T[];
+    pending: T[];
+    resolveMappedPair: boolean;
+  }>(() => ({
+    rows: [],
+    pending: value === undefined ? valueInputs(defaultValue).slice() : [],
+    resolveMappedPair: returnShape === 'id-text',
+  }));
   const [lastControlledRows, setLastControlledRows] = useState<T[]>([]);
   const [proposedRows, setProposedRows] = useState<T[]>([]);
   const controlled = value !== undefined;
   const controlledRows = useMemo(() =>
-    resolveValue(value, mapper, returnShape === 'id-text', data, lastControlledRows, proposedRows, loadedRows),
+    resolveValues(
+      valueInputs(value), mapper, returnShape === 'id-text',
+      data, lastControlledRows, proposedRows, loadedRows
+    ).resolved,
     [value, mapper, returnShape, data, lastControlledRows, proposedRows, loadedRows]
   );
 
+  const hydration = useMemo(() =>
+    !controlled && uncontrolled.pending.length > 0
+      ? resolveValues(uncontrolled.pending, mapper, uncontrolled.resolveMappedPair, data, loadedRows)
+      : undefined,
+    [controlled, uncontrolled.pending, uncontrolled.resolveMappedPair, mapper, data, loadedRows]
+  );
   const normalize = useCallback((rows: T[]) => {
     const manager = new SelectionManager(mode, mapper);
     return manager.replaceRows(rows);
   }, [mode, mapper]);
-  const selectedInput = !controlled ? internalRows
+  const uncontrolledInput = hydration?.resolved.length
+    ? [...uncontrolled.rows, ...hydration.resolved]
+    : uncontrolled.rows;
+  const selectedInput = !controlled ? uncontrolledInput
     : sameRows(controlledRows, lastControlledRows) ? lastControlledRows : controlledRows;
   const committed = useMemo(() => normalize(selectedInput), [normalize, selectedInput]);
   const committedRows = useMemo(() => Array.from(committed.selectedRows.values()), [committed]);
@@ -121,8 +155,15 @@ export function useLookupSelectState<T>(
   if (controlled && !sameRows(lastControlledRows, committedRows)) {
     setLastControlledRows(committedRows);
   }
-  if (!controlled && !sameRows(internalRows, committedRows)) {
-    setInternalRows(committedRows);
+  const hydratedDefaults = Boolean(hydration?.resolved.length);
+  if (!controlled) {
+    const pending = mode === 'single' && committedRows.length > 0
+      ? []
+      : hydration?.pending ?? uncontrolled.pending;
+    if (!sameRows(uncontrolled.rows, committedRows) ||
+        pending.length !== uncontrolled.pending.length) {
+      setUncontrolled({ ...uncontrolled, rows: committedRows, pending });
+    }
   }
 
   const [draft, setDraft] = useState<{
@@ -137,9 +178,11 @@ export function useLookupSelectState<T>(
       (draft.normalize !== normalize || !sameRows(draft.baseline, committedRows))) {
     const baselineIds = Array.from(normalize(draft.baseline).selectedIds);
     const committedIds = Array.from(committed.selectedIds);
-    // Refresh row payloads when the parent supplies new objects for the same selection.
+    // Refresh row payloads and preserve draft edits when a pending default arrives.
     const sameSelection = sameRows(baselineIds, committedIds);
-    const selection = sameSelection
+    const preserveDraft = sameSelection || (hydratedDefaults &&
+      !sameRows(baselineIds, Array.from(draft.selection.selectedIds)));
+    const selection = preserveDraft
       ? normalize(Array.from(draft.selection.selectedRows.values(), (row) => {
           const id = readRowId(row, mapper);
           return (id === undefined ? undefined : committed.selectedRows.get(id)) ?? row;
@@ -192,10 +235,15 @@ export function useLookupSelectState<T>(
 
   const commitSelection = (rows: T[]) => {
     const mapped = mapReturnValue(rows, { mode, mapper, returnShape, returnMap });
-    if (!controlled) setInternalRows(rows);
+    if (!controlled) setUncontrolled({ ...uncontrolled, rows, pending: [] });
     else setProposedRows(rows);
     onChange?.(mapped);
     return mapped;
+  };
+
+  const commitFromTrigger = (rows: T[]) => {
+    commitSelection(rows);
+    onSelectionChange?.(rows);
   };
 
   const confirmSelection = () => {
@@ -224,11 +272,13 @@ export function useLookupSelectState<T>(
     clearSelections,
     isEligible,
     isRowSelected,
-    clearCommitted: () => committedRows.length > 0 && commitSelection([]),
+    clearCommitted: () => {
+      if (committedRows.length > 0) commitFromTrigger([]);
+    },
     removeCommitted: (row: T) => {
       const manager = new SelectionManager(mode, mapper, committed);
       if (manager.setRowsSelected([row], false) !== committed) {
-        commitSelection(manager.getSelectedRows());
+        commitFromTrigger(manager.getSelectedRows());
       }
     },
     confirmSelection,

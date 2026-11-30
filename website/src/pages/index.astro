@@ -1,0 +1,72 @@
+---
+import SiteLayout from '../layouts/SiteLayout.astro';
+import Demo from '../components/demos/Picker';
+import { Code } from 'astro:components';
+const sample = `import { LookupSelect } from 'react-lookup-select';
+import 'react-lookup-select/styles.css';
+
+<LookupSelect
+  data={parts}
+  columns={[
+    { key: 'code', title: 'SKU' },
+    { key: 'name', title: 'Part' },
+    { key: 'stock', title: 'Stock' },
+  ]}
+  mapper={{
+    getId: part => part.id,
+    getText: part => part.name,
+  }}
+  mode="multiple"
+  onChange={setSelection}
+/>`;
+---
+<SiteLayout title="react-lookup-select — Select records, not just labels" description="A customizable React record picker with a searchable modal grid, typed values, async data and virtualization.">
+  <section class="shell hero">
+    <div>
+      <div class="eyebrow">React component / MIT license</div>
+      <h1>Select records,<br />not just labels.</h1>
+      <p>When a dropdown is too small for the decision, open a searchable table. Pick one record or many, inspect the details, and commit the selection when ready.</p>
+      <div class="actions">
+        <a class="action action-primary" href="/docs/quick-start/">Get started <span aria-hidden="true">→</span></a>
+        <a class="action" href="/playground/">Open playground</a>
+      </div>
+      <div class="install"><code>npm i react-lookup-select</code><button id="copy-install" type="button">Copy</button></div>
+    </div>
+    <div class="panel">
+      <div class="panel-heading"><span>Purchase order / Inventory</span><span>Live component</span></div>
+      <Demo client:load />
+      <div class="panel-heading" style="border-top:1px solid var(--line);border-bottom:0"><span>8 parts · multiple selection</span><a href="/docs/selection/">See selection guide →</a></div>
+    </div>
+  </section>
+  <section class="section">
+    <div class="shell">
+      <div class="eyebrow">Designed for real application data</div>
+      <h2>Keep the context in the selection.</h2>
+      <p class="section-intro">Customers with identical names. Parts with similar SKUs. Employees across departments. Let users see the information they need before they pick.</p>
+      <div class="feature-list">
+        <article class="feature"><span class="eyebrow">01 / Data</span><h3>Local or remote</h3><p>Start with an array. Switch to a data source for server-side search, sorting and pagination without changing the selection flow.</p><a href="/docs/data-sources/">Data sources →</a></article>
+        <article class="feature"><span class="eyebrow">02 / State</span><h3>Explicit selection</h3><p>Draft selections stay separate from committed values. Choose typed ID/text pairs, full rows or your own projection.</p><a href="/docs/value-formats/">Value formats →</a></article>
+        <article class="feature"><span class="eyebrow">03 / UI</span><h3>Make it yours</h3><p>Use built-in styles or replace the trigger, dialog, grid and other parts. Keep your existing React UI stack.</p><a href="/docs/renderers/">Render props →</a></article>
+      </div>
+    </div>
+  </section>
+  <section class="section">
+    <div class="shell code-section">
+      <div><div class="eyebrow">The public API</div><h2>Data in. Selection out.</h2><p>Define the columns, map record identity and display text, and receive a typed value. The library handles the selection session.</p><a class="action" href="/docs/api/">Explore API reference →</a></div>
+      <Code code={sample} lang="tsx" theme="github-dark" />
+    </div>
+  </section>
+  <section class="section">
+    <div class="shell flex flex-col sm:flex-row justify-between items-start gap-6">
+      <div><h2>Try the boundaries.</h2><p class="section-intro">Switch to remote data, test a failed request or scroll through 25,000 records in the playground. Inspect the actual callback payloads.</p></div>
+      <a class="action action-primary" href="/playground/">Open playground →</a>
+    </div>
+  </section>
+  <script>
+    const button = document.getElementById('copy-install');
+    button?.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText('npm i react-lookup-select'); button.textContent = 'Copied'; }
+      catch { button.textContent = 'Select command to copy'; }
+    });
+  </script>
+</SiteLayout>

@@ -1,0 +1,39 @@
+---
+title: "Theming and styles"
+description: "Apply variants, theme tokens, CSS variables and part styles."
+---
+
+The default stylesheet includes four variants: `default`, `dark`, `minimal` and `compact`. The size options are `small`, `medium` and `large`.
+
+import Demo from '../../../components/demos/Picker';
+
+<Demo client:visible preset={{ theme: 'dark', size: 'large' }} />
+
+```tsx
+<LookupSelect
+  data={parts}
+  columns={columns}
+  mapper={mapper}
+  theme={{
+    colorPrimary: '#18584d',
+    colorBg: '#ffffff',
+    colorText: '#26332d',
+    borderRadius: 6,
+    spacing: 8,
+  }}
+  classNames={{ root: 'part-picker', grid: 'part-grid' }}
+  styles={{ modal: { maxWidth: '90vw' } }}
+/>
+```
+
+The default modal is portaled outside the trigger subtree. Theme classes and lookup CSS variables are forwarded to the overlay. Do not rely on descendant selectors anchored to the trigger for styling a portaled modal; use the modal class name or theme tokens.
+
+```css
+.part-picker {
+  --lookup-select-color-primary: #18584d;
+  --lookup-select-border-radius: 6px;
+  --lookup-select-grid-row-height: 44px;
+}
+```
+
+See the [theme token stylesheet](https://github.com/Onurlulardan/react-lookup-select/blob/main/src/features/theme/tokens.css) for the current complete CSS variable list.

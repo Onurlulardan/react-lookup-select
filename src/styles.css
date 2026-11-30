@@ -305,6 +305,11 @@
   display: contents;
 }
 
+.lookup-select__custom-trigger:has(.lookup-select__custom-trigger-fallback:focus-visible) {
+  outline: 2px solid var(--lookup-select-color-border-focus);
+  outline-offset: 2px;
+}
+
 .lookup-select__modal {
   background: var(--lookup-select-color-bg);
   border-radius: var(--lookup-select-border-radius-lg);

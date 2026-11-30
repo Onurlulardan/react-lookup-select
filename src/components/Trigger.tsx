@@ -1,6 +1,7 @@
 import React from 'react';
 import { isNestedControl } from '../hooks/useAccessibility';
 import { LookupSelectProps } from '../internal/types';
+import { useCommitEffect } from '../internal/state';
 
 /**
  * Trigger component - ComboBox appearance, opens modal when clicked
@@ -24,6 +25,84 @@ interface TriggerProps<T> {
   clearLabel?: string;
 }
 
+function CustomTrigger({
+  children, isOpen, onToggle, className, style, triggerRef, dialogId, label,
+}: Pick<TriggerProps<unknown>, 'isOpen' | 'onToggle' | 'className' | 'style' | 'triggerRef' | 'dialogId'> & {
+  children: React.ReactNode;
+  label: string;
+}) {
+  const root = React.useRef<HTMLDivElement>(null);
+  const fallback = React.useRef<HTMLButtonElement>(null);
+  const [opener, setOpener] = React.useState<HTMLButtonElement | null>(null);
+
+  useCommitEffect(() => {
+    const wrapper = root.current;
+    if (!wrapper) return;
+    // A direct button preserves the original renderer contract. Wrapped openers can opt in.
+    const findOpener = () => setOpener(
+      wrapper.querySelector<HTMLButtonElement>('button[data-lookup-select-trigger]') ??
+      wrapper.querySelector<HTMLButtonElement>(':scope > button:not([data-lookup-select-fallback])')
+    );
+    findOpener();
+    const Observer = wrapper.ownerDocument.defaultView?.MutationObserver;
+    const observer = Observer && new Observer(findOpener);
+    observer?.observe(wrapper, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-lookup-select-trigger'] });
+    return () => observer?.disconnect();
+  }, []);
+
+  useCommitEffect(() => {
+    triggerRef?.(opener ?? fallback.current);
+    return () => triggerRef?.(null);
+  }, [opener, triggerRef]);
+
+  useCommitEffect(() => {
+    if (!opener) return;
+    const attributes = [
+      ['aria-haspopup', 'dialog'],
+      ['aria-expanded', String(isOpen)],
+      ['aria-controls', isOpen ? dialogId : undefined],
+    ] as const;
+    const previous = attributes.map(([name]) => opener.getAttribute(name));
+    attributes.forEach(([name, value]) => {
+      if (value !== undefined) opener.setAttribute(name, value);
+      else if (name === 'aria-controls' && dialogId) opener.removeAttribute(name);
+    });
+    return () => attributes.forEach(([name], index) => {
+      const value = previous[index];
+      if (value === null) opener.removeAttribute(name);
+      else opener.setAttribute(name, value);
+    });
+  }, [opener, dialogId, isOpen, children]);
+
+  return (
+    <div
+      ref={root}
+      className={`lookup-select__custom-trigger ${className ?? ''}`}
+      style={style}
+      onClick={(event) => {
+        if (event.defaultPrevented || opener?.matches(':disabled, [aria-disabled="true"]')) return;
+        const target = event.target as Node;
+        if (opener?.contains(target) || !isNestedControl(event)) onToggle();
+      }}
+    >
+      {!opener && (
+        <button
+          ref={fallback}
+          type="button"
+          data-lookup-select-fallback=""
+          className="lookup-select__sr-only lookup-select__custom-trigger-fallback"
+          aria-label={label}
+          aria-haspopup="dialog"
+          aria-expanded={isOpen}
+          aria-controls={isOpen ? dialogId : undefined}
+          onClick={onToggle}
+        />
+      )}
+      {children}
+    </div>
+  );
+}
+
 export function Trigger<T>({
   isOpen,
   onToggle,
@@ -44,31 +123,22 @@ export function Trigger<T>({
   const selectedValue =
     mode === 'single' ? selectedItems[0] ?? null : selectedItems;
 
-  const handleTriggerKey = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.target !== event.currentTarget || event.ctrlKey || event.metaKey) return;
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      onToggle();
-    }
-  };
+  const label = selectedItems.length > 0 ? selectedItems.map((item) => mapper.getText(item)).join(', ') : placeholder;
 
   // Use custom trigger if available
   if (renderTrigger) {
     return (
-      <div
-        ref={triggerRef}
-        role="button"
-        tabIndex={0}
-        aria-haspopup="dialog"
-        aria-expanded={isOpen}
-        aria-controls={isOpen ? dialogId : undefined}
-        onClick={onToggle}
-        onKeyDown={handleTriggerKey}
+      <CustomTrigger
+        isOpen={isOpen}
+        onToggle={onToggle}
         className={className}
         style={style}
+        triggerRef={triggerRef}
+        dialogId={dialogId}
+        label={label}
       >
         {renderTrigger(selectedValue)}
-      </div>
+      </CustomTrigger>
     );
   }
 
@@ -83,7 +153,7 @@ export function Trigger<T>({
         ref={triggerRef}
         type="button"
         className="lookup-select__trigger-open"
-        aria-label={selectedItems.length > 0 ? selectedItems.map((item) => mapper.getText(item)).join(', ') : placeholder}
+        aria-label={label}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         aria-controls={isOpen ? dialogId : undefined}

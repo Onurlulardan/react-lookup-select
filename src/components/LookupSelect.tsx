@@ -4,7 +4,7 @@ import { useCommitEffect, useLookupSelectState } from '../internal/state';
 import { isConfirmShortcut } from '../hooks/useAccessibility';
 import { hasActiveDialog } from '../internal/modalStack';
 import { Trigger } from './Trigger';
-import { Modal, SearchInput, ModalFooter } from './Modal';
+import { Modal, ModalAnnouncements, SearchInput, ModalFooter } from './Modal';
 import { Grid } from './Grid';
 import { VirtualGrid } from './VirtualGrid';
 import { Pagination } from './Pagination';
@@ -12,6 +12,72 @@ import { createQueryState } from '../internal/core';
 
 function normalizePageSize(size: number): number | undefined {
   return Number.isFinite(size) && size >= 1 ? Math.trunc(size) : undefined;
+}
+
+function CustomModalContent({ isOpen, onConfirm, selection, status, children }: {
+  isOpen: boolean;
+  onConfirm: () => void;
+  selection: string;
+  status: string;
+  children: React.ReactNode;
+}) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const [active, setActive] = React.useState(false);
+  useCommitEffect(() => {
+    const content = ref.current;
+    if (!isOpen || !content) return;
+    const document = content.ownerDocument;
+    const window = document.defaultView;
+    const dialogSelector = '[role="dialog"], [role="alertdialog"], dialog';
+    // Custom renderers own activity. Use focus in their semantic dialog, or in the
+    // supplied content when no dialog element is exposed.
+    const scope = content.closest(dialogSelector) ?? content;
+    const update = (element: EventTarget | null) => {
+      const focused = element as Element | null;
+      setActive(Boolean(focused && typeof focused.closest === 'function' &&
+        scope.contains(focused) &&
+        (!scope.matches(dialogSelector) || focused.closest(dialogSelector) === scope) &&
+        !focused.closest('[inert], [hidden], [aria-hidden="true"]') && !hasActiveDialog(document)));
+    };
+    const sync = () => update(document.activeElement);
+    const focusIn = (event: FocusEvent) => update(event.target);
+    const focusOut = (event: FocusEvent) => update(event.relatedTarget);
+    const blur = () => setActive(false);
+    document.addEventListener('focusin', focusIn);
+    document.addEventListener('focusout', focusOut);
+    window?.addEventListener('blur', blur);
+    window?.addEventListener('focus', sync);
+    const Observer = window?.MutationObserver;
+    const observer = Observer && new Observer(sync);
+    observer?.observe(scope, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['inert', 'hidden', 'aria-hidden'],
+    });
+    sync();
+    return () => {
+      document.removeEventListener('focusin', focusIn);
+      document.removeEventListener('focusout', focusOut);
+      window?.removeEventListener('blur', blur);
+      window?.removeEventListener('focus', sync);
+      observer?.disconnect();
+    };
+  }, [isOpen]);
+
+  return (
+    <div ref={ref} className="lookup-select__custom-modal-content" onKeyDown={(event) => {
+      if (!isOpen || event.defaultPrevented || event.nativeEvent.isComposing ||
+          !isConfirmShortcut(event) || !event.currentTarget.contains(event.target as Node) ||
+          hasActiveDialog(event.currentTarget.ownerDocument)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat) onConfirm();
+    }}>
+      {children}
+      <ModalAnnouncements active={isOpen && active} selection={selection} status={status} />
+    </div>
+  );
 }
 
 /**
@@ -464,6 +530,12 @@ export function LookupSelect<T = any>(props: LookupSelectProps<T>) {
     return { ...themeStyles, ...styles?.root } as React.CSSProperties;
   };
 
+  const statusAnnouncement = error ? `${texts.errorPrefix} ${error}`
+    : loading ? texts.loadingText : texts.searchResults(totalCount);
+  const selectionAnnouncement = mode === 'single' && draftRows.length > 0
+    ? `${texts.selectedCount(draftRows.length)}: ${mapper.getText(draftRows[0])}`
+    : texts.selectedCount(draftRows.length);
+
   return (
     <div
       ref={rootRef}
@@ -494,16 +566,14 @@ export function LookupSelect<T = any>(props: LookupSelectProps<T>) {
           onClose: cancelSelection,
           // The custom renderer owns its dialog, focus trap, and Escape handling.
           children: (
-            <div className="lookup-select__custom-modal-content" onKeyDown={(event) => {
-              if (!modalOpen || event.defaultPrevented || event.nativeEvent.isComposing ||
-                  !isConfirmShortcut(event) || !event.currentTarget.contains(event.target as Node) ||
-                  hasActiveDialog(event.currentTarget.ownerDocument)) return;
-              event.preventDefault();
-              event.stopPropagation();
-              if (!event.repeat) confirmSelection();
-            }}>
+            <CustomModalContent
+              isOpen={modalOpen}
+              onConfirm={confirmSelection}
+              selection={selectionAnnouncement}
+              status={statusAnnouncement}
+            >
               {renderModalContent()}
-            </div>
+            </CustomModalContent>
           ),
           title: modalTitle || texts.modalTitle,
           loading,
@@ -525,11 +595,8 @@ export function LookupSelect<T = any>(props: LookupSelectProps<T>) {
           themeRootRef={rootRef}
           themeClassName={themeClasses}
           closeButtonLabel={texts.closeModalLabel}
-          statusAnnouncement={error ? `${texts.errorPrefix} ${error}`
-            : loading ? texts.loadingText : texts.searchResults(totalCount)}
-          selectionAnnouncement={mode === 'single' && draftRows.length > 0
-            ? `${texts.selectedCount(draftRows.length)}: ${mapper.getText(draftRows[0])}`
-            : texts.selectedCount(draftRows.length)}
+          statusAnnouncement={statusAnnouncement}
+          selectionAnnouncement={selectionAnnouncement}
         >
           {renderModalContent()}
         </Modal>

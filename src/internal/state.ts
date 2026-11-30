@@ -259,7 +259,8 @@ export function useLookupSelectState<T>(
   const confirmSelection = () => {
     if (!activeDraft.current) return;
     const rows = Array.from(activeDraft.current.selectedRows.values());
-    onConfirm?.(commitSelection(rows));
+    const mapped = commitSelection(rows);
+    onConfirm?.(mapped);
     handleModalOpenChange(false);
   };
 

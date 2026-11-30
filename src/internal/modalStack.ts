@@ -9,6 +9,12 @@ interface DialogEntry {
   setActive: (active: boolean) => void;
 }
 
+function ownsFocus(entry: DialogEntry, node: Node | null) {
+  // Portals belong to the focus scope when their host is inside the dialog.
+  // A portal mounted elsewhere in the document cannot be attributed safely.
+  return entry.dialog.contains(node);
+}
+
 const stacks = new WeakMap<Document, { entries: DialogEntry[]; unlock: () => void }>();
 
 export function hasActiveDialog(document: Document) {
@@ -64,6 +70,11 @@ export function registerDialog(entry: DialogEntry) {
   }
   const { entries: dialogs, unlock } = stack;
   const previous = dialogs[dialogs.length - 1];
+  const activeElement = document.activeElement;
+  const HTMLElement = document.defaultView?.HTMLElement;
+  if (previous && HTMLElement && activeElement instanceof HTMLElement && ownsFocus(previous, activeElement)) {
+    entry.restore = activeElement;
+  }
   dialogs.push(entry);
 
   const setActive = (target: DialogEntry, active: boolean) => {
@@ -77,10 +88,14 @@ export function registerDialog(entry: DialogEntry) {
 
   const handleKey = (event: KeyboardEvent) => {
     if (!isTop() || event.defaultPrevented || event.isComposing) return;
+    const target = event.target === document ? document.activeElement : event.target as Node;
     if (event.key === 'Escape') {
-      event.preventDefault();
-      if (!event.repeat) entry.close();
+      if (!event.repeat && ownsFocus(entry, target)) {
+        event.preventDefault();
+        entry.close();
+      }
     } else if (entry.confirm && isConfirmShortcut(event)) {
+      if (!ownsFocus(entry, target)) return;
       event.preventDefault();
       if (!event.repeat) entry.confirm();
     } else if (event.key === 'Tab') {
@@ -96,16 +111,18 @@ export function registerDialog(entry: DialogEntry) {
   };
 
   const handleFocus = (event: FocusEvent) => {
-    if (isTop() && !entry.dialog.contains(event.target as Node)) focusDialog(entry.dialog);
+    if (isTop() && !ownsFocus(entry, event.target as Node)) focusDialog(entry.dialog);
   };
-  document.addEventListener('keydown', handleKey);
+  // Let widgets consume the key in their own subtree or at the document first.
+  const keyTarget: Window | Document = document.defaultView ?? document;
+  keyTarget.addEventListener('keydown', handleKey as EventListener);
   document.addEventListener('focusin', handleFocus);
   const Observer = document.defaultView?.MutationObserver;
   const observer = Observer && new Observer(() => {
     if (!isTop()) return;
     const active = document.activeElement;
     const HTMLElement = document.defaultView?.HTMLElement;
-    if (!entry.dialog.contains(active) ||
+    if (!ownsFocus(entry, active) ||
         (HTMLElement && active instanceof HTMLElement && !canFocus(active))) {
       focusDialog(entry.dialog);
     }
@@ -119,12 +136,12 @@ export function registerDialog(entry: DialogEntry) {
 
   return () => {
     const wasTop = isTop();
-    document.removeEventListener('keydown', handleKey);
+    keyTarget.removeEventListener('keydown', handleKey as EventListener);
     document.removeEventListener('focusin', handleFocus);
     observer?.disconnect();
     dialogs.splice(dialogs.indexOf(entry), 1);
     for (const dialog of dialogs) {
-      if (entry.dialog.contains(dialog.restore)) dialog.restore = entry.restore;
+      if (ownsFocus(entry, dialog.restore)) dialog.restore = entry.restore;
     }
 
     if (!dialogs.length) {
@@ -134,10 +151,10 @@ export function registerDialog(entry: DialogEntry) {
     if (wasTop) {
       const next = dialogs[dialogs.length - 1];
       if (next) setActive(next, true);
-      if (entry.restore?.isConnected && (!next || next.dialog.contains(entry.restore))) {
+      if (entry.restore?.isConnected && (!next || ownsFocus(next, entry.restore))) {
         entry.restore.focus({ preventScroll: true });
       }
-      if (next && !next.dialog.contains(document.activeElement)) {
+      if (next && !ownsFocus(next, document.activeElement)) {
         focusDialog(next.dialog);
       }
     }

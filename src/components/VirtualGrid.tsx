@@ -78,7 +78,7 @@ export function VirtualGrid<T>(props: VirtualGridProps<T>) {
   const clampedTop = Math.min(scrollTop, Math.max(0, totalHeight - viewportHeight));
   const startIndex = Math.max(0, Math.floor(clampedTop / rowHeight) - overscan);
   const endIndex = Math.min(data.length - 1, Math.floor((clampedTop + viewportHeight) / rowHeight) + overscan);
-  const isRendered = (index: number) => index >= startIndex && index <= endIndex;
+  const isInRenderRange = (index: number) => index >= startIndex && index <= endIndex;
   const isEligible = (row: T) => canSelectRow(row, mapper, selectableRow);
   const keys = getRowKeys(data, (row) => mapper.getId(row));
   const enabled = data.map((row) => isRowSelected(row) || isEligible(row));
@@ -93,13 +93,12 @@ export function VirtualGrid<T>(props: VirtualGridProps<T>) {
     if (top < current) container.scrollTop = top;
     else if (bottom > current + height) container.scrollTop = bottom - height;
     setScrollTop(container.scrollTop);
-  }, isRendered);
+  }, isInRenderRange);
 
   const visibleIndices: number[] = [];
   for (let index = startIndex; index <= endIndex; index++) visibleIndices.push(index);
-  const focusedIndex = keys.indexOf(navigation.focusedKey ?? '');
-  if (focusedIndex >= 0 && !isRendered(focusedIndex)) {
-    visibleIndices.push(focusedIndex);
+  if (navigation.retainedIndex >= 0 && !isInRenderRange(navigation.retainedIndex)) {
+    visibleIndices.push(navigation.retainedIndex);
     visibleIndices.sort((left, right) => left - right);
   }
 

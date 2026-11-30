@@ -27,8 +27,13 @@ export function useRowNavigation<T>(
   const pendingFocus = useRef<string | null>(null);
   const rowHadFocus = useRef(false);
   const [activeKey, setActiveKey] = useState<string>();
-  const activeIndex = keys.findIndex((key, i) => key === activeKey && enabled[i] && (!rendered || rendered(i)));
-  const tabIndex = activeIndex < 0 ? enabled.findIndex((allowed, i) => allowed && (!rendered || rendered(i))) : activeIndex;
+  const [focusedKey, setFocusedKey] = useState<string>();
+  const retainedIndex = keys.findIndex((key, i) => key === focusedKey && enabled[i]);
+  const isMounted = (index: number) => index === retainedIndex || !rendered || rendered(index);
+  const activeIndex = keys.findIndex((key, i) => key === activeKey && enabled[i] && isMounted(i));
+  const tabIndex = retainedIndex >= 0 ? retainedIndex
+    : activeIndex >= 0 ? activeIndex
+      : enabled.findIndex((allowed, i) => allowed && isMounted(i));
 
   const focusRow = (index: number) => {
     pendingFocus.current = keys[index];
@@ -78,8 +83,8 @@ export function useRowNavigation<T>(
     const activeRowIndex = activeRow && grid.contains(activeRow)
       ? Number(activeRow.getAttribute('data-lookup-row'))
       : -1;
-    if (requested !== null || (rowHadFocus.current &&
-        (active === doc.body || active === grid || (activeRowIndex >= 0 && !enabled[activeRowIndex])))) {
+    if (requested !== null || active === grid || (rowHadFocus.current &&
+        (active === doc.body || (activeRowIndex >= 0 && !enabled[activeRowIndex])))) {
       const node = grid.querySelector<HTMLElement>(`[data-lookup-row="${index}"]`);
       if (node) {
         pendingFocus.current = null;
@@ -89,7 +94,7 @@ export function useRowNavigation<T>(
   });
 
   return {
-    focusedKey: rowHadFocus.current ? activeKey : undefined,
+    retainedIndex,
     gridProps: {
       ref: (node: HTMLElement | null) => { gridRef.current = node; },
       tabIndex: tabIndex < 0 ? 0 : -1,
@@ -97,11 +102,13 @@ export function useRowNavigation<T>(
       onFocus: (event: FocusEvent<HTMLElement>) => {
         const row = event.target.closest('[data-lookup-row]');
         rowHadFocus.current = Boolean(row && event.currentTarget.contains(row));
+        if (!rowHadFocus.current) setFocusedKey(undefined);
       },
       onBlur: (event: FocusEvent<HTMLElement>) => {
         const related = event.relatedTarget;
         if (related && (!event.currentTarget.contains(related) || !related.closest('[data-lookup-row]'))) {
           rowHadFocus.current = false;
+          setFocusedKey(undefined);
           pendingFocus.current = null;
         }
       },
@@ -112,6 +119,7 @@ export function useRowNavigation<T>(
       onFocus: (event: FocusEvent<HTMLElement>) => {
         if (event.currentTarget.contains(event.target) && enabled[index]) {
           setActiveKey(keys[index]);
+          setFocusedKey(keys[index]);
         }
       },
       onKeyDown: (event: KeyboardEvent<HTMLElement>) => {

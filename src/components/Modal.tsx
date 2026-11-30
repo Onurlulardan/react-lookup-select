@@ -49,7 +49,6 @@ export function Modal({
   const callbacks = useRef({ onClose, onConfirm });
   const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
   const [active, setActive] = useState(false);
-  const announcements = useScreenReaderAnnouncements(isOpen && active, selectionAnnouncement, statusAnnouncement);
 
   useCommitEffect(() => {
     callbacks.current = { onClose, onConfirm };
@@ -110,7 +109,7 @@ export function Modal({
     return registerDialog({
       dialog,
       overlay,
-      restore: previous && (trigger?.contains(previous) || previous.closest('[role="dialog"]'))
+      restore: previous && trigger?.contains(previous)
         ? previous
         : trigger ?? previous,
       close: () => callbacks.current.onClose(),
@@ -134,6 +133,7 @@ export function Modal({
         ref={modalRef}
         id={id}
         role="dialog"
+        data-lookup-select-focus-scope=""
         aria-modal={active ? true : undefined}
         aria-label={ariaLabel ?? (!title ? 'Select Record' : undefined)}
         aria-labelledby={ariaLabelledBy ?? (!ariaLabel && title ? titleId : undefined)}
@@ -157,15 +157,24 @@ export function Modal({
         <div className="lookup-select__modal-body">
           {children}
         </div>
-        <div className="lookup-select__sr-only" role="status" aria-atomic="true">
-          {announcements.status}
-        </div>
-        <div className="lookup-select__sr-only" role="status" aria-atomic="true">
-          {announcements.selection}
-        </div>
+        <ModalAnnouncements active={active} selection={selectionAnnouncement} status={statusAnnouncement} />
       </div>
     </div>,
     portalTarget
+  );
+}
+
+export function ModalAnnouncements({ active, selection, status }: {
+  active: boolean;
+  selection: string;
+  status: string;
+}) {
+  const messages = useScreenReaderAnnouncements(active, selection, status);
+  return (
+    <>
+      <div className="lookup-select__sr-only" role="status" aria-atomic="true">{active ? messages.status : ''}</div>
+      <div className="lookup-select__sr-only" role="status" aria-atomic="true">{active ? messages.selection : ''}</div>
+    </>
   );
 }
 

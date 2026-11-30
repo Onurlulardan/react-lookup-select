@@ -34,8 +34,9 @@ Thumbs.db
 # Testing
 coverage/
 
-# Storybook
-storybook-static/
+# Astro website
+website/.astro/
+website/.vercel/
 
 # Temporary files
 *.tmp
@@ -45,4 +46,4 @@ storybook-static/
 # Lock files (keep package-lock.json for consistency)
 yarn.lock
 pnpm-lock.yaml
-*storybook.log
+

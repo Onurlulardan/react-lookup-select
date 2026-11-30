@@ -17,6 +17,13 @@ A headless, customizable React lookup select component with modal and grid suppo
 - **Accessibility**: keyboard navigation, ARIA roles, focus trap
 - **Performance**: virtualization option for large datasets
 
+## Documentation & playground
+
+- [Documentation](https://react-lookup-select.vercel.app/docs/)
+- [Interactive playground](https://react-lookup-select.vercel.app/playground/)
+
+The website includes live examples of selection, remote data, virtualization, theming and custom renderers. See [website/README.md](website/README.md) to run the documentation against the local package.
+
 ## Installation
 
 ```bash
@@ -434,6 +441,20 @@ const CustomGrid = ({
   --lookup-select-shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
 }
 ```
+
+## Local development
+
+```sh
+npm ci
+npm run lint
+npx tsc --noEmit
+npx vitest run
+npm run build
+npm --prefix website install
+npm run website:dev
+```
+
+The website uses the checked-out package. Run `npm run dev` in a separate terminal to rebuild the library while editing.
 
 ## License
 

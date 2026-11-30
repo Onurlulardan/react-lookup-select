@@ -19,10 +19,10 @@ export default defineConfig({
         { label: 'Overview', items: [{ label: 'Home', link: '/' }, { label: 'Playground', link: '/playground/' }, { label: 'Introduction', slug: 'docs' }, { label: 'Quick start', slug: 'docs/quick-start' }] },
         { label: 'Selection', items: ['docs/selection', 'docs/value-formats', 'docs/hydration'] },
         { label: 'Data', items: ['docs/data-sources', 'docs/virtualization'] },
-        { label: 'Customization', items: ['docs/theming', 'docs/renderers', 'docs/accessibility'] },
+        { label: 'Customization', items: ['docs/theming', 'docs/renderers', 'docs/accessibility', 'docs/examples'] },
         { label: 'Reference', items: ['docs/api', 'docs/recipes'] },
       ],
     }),
   ],
-  vite: { plugins: [tailwind()], resolve: { dedupe: ['react', 'react-dom'] } },
+  vite: { plugins: [tailwind()], resolve: { dedupe: ['react', 'react-dom'] }, ssr: { noExternal: ['react-lookup-select'] } },
 });

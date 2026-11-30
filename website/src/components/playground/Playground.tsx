@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Picker, initialConfig } from '../demos/Picker';
+import { Picker, initialConfig, formatPayload } from '../demos/Picker';
 import type { PickerConfig } from '../demos/Picker';
 import { snippet } from './snippet';
 
@@ -38,14 +38,17 @@ export default function Playground() {
       <Choice label="Data source" value={config.source} options={['local', 'remote']} onChange={v => update('source', v as PickerConfig['source'])} />
       <Choice label="Records" value={String(config.count)} options={['8', '100', '1000', '5000', '10000', '25000']} onChange={v => update('count', Number(v))} />
       <label className="lab-check"><input type="checkbox" checked={config.virtual} onChange={e => update('virtual', e.target.checked)} />Virtualization</label>
-      {config.source === 'remote' && <label className="lab-check"><input type="checkbox" checked={config.fail} onChange={e => update('fail', e.target.checked)} />Fail first request</label>}
+      {config.source === 'remote' && <>
+        <Choice label="Latency (ms)" value={String(config.latency)} options={['100', '350', '2000']} onChange={v => update('latency', Number(v))} />
+        <label className="lab-check"><input type="checkbox" checked={config.fail} onChange={e => update('fail', e.target.checked)} />Fail first request</label>
+      </>}
       <button className="lab-button" type="button" onClick={() => { setConfig(initialConfig); setEvents([]); setReset(n => n + 1); setCopied(false); }}>Reset</button>
     </aside>
     <section className="lab-main">
       <h2>Live component</h2>
       <Picker key={JSON.stringify(config) + reset} config={config} onEvent={recordEvent} />
       <div className="lab-heading"><span>Recent events (newest first)</span><button className="lab-button" type="button" onClick={() => setEvents([])}>Clear</button></div>
-      <pre className="demo-output">{events.length ? JSON.stringify(events, null, 2) : 'No events yet.'}</pre>
+      <pre className="demo-output">{events.length ? events.map(event => event.name + '\n' + formatPayload(event.value)).join('\n\n') : 'No events yet.'}</pre>
       <div className="lab-heading"><span>Usage example · TSX {config.source === 'remote' ? '· replace /api/parts with your endpoint' : ''}</span>
         <button className="lab-button" type="button" onClick={async () => {
           try { await navigator.clipboard.writeText(source); setCopied(true); } catch { setCopied(false); }

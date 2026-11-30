@@ -25,7 +25,7 @@ export function snippet(config: PickerConfig) {
     '    returnShape="' + config.shape + '"',
     ...(config.shape === 'custom' ? ['    returnMap={{ map: row => ({ sku: row.code, label: row.name }) }}'] : []),
     '    variant="' + config.theme + '"', '    size="' + config.size + '"',
-    '    virtualization={' + config.virtual + '}', '    pageSize={20}',
+    '    virtualization={' + config.virtual + '}', '    pageSize={' + (config.virtual ? 200 : 20) + '}',
     '    onChange={value => console.log(value)}', '  />;', '}',
   ].join('\n');
 }

@@ -1,0 +1,38 @@
+---
+title: "Live examples"
+description: "Explore controlled values, custom cells, native dialog replacement and remote records."
+---
+
+import Demo from '../../../components/demos/Picker';
+import HydrationDemo from '../../../components/demos/HydrationDemo';
+import RendererDemo from '../../../components/demos/RendererDemo';
+
+## Single selection returning a row
+
+<Demo client:visible preset={{ mode: 'single', shape: 'row' }} />
+
+## Controlled value and pending hydration
+
+<HydrationDemo client:visible />
+
+See [remote selection hydration](/docs/hydration/) for the input and output contract.
+
+## Custom trigger and interactive cell
+
+<RendererDemo client:visible />
+
+The custom trigger uses a native button with `data-lookup-select-trigger`. The stock button demonstrates a nested control that does not toggle selection.
+
+## Replace the entire presentation
+
+<RendererDemo client:visible full />
+
+The dialog is a native HTML dialog opened with `showModal()`, so it has browser-managed modality and Escape handling. The cards are native buttons with pressed state; the footer respects confirmation eligibility. Custom renderers do not inherit every behavior of the built-in grid automatically.
+
+## Remote records with a slow response
+
+<Demo client:visible preset={{ source: 'remote', count: 1000, latency: 2000 }} />
+
+Select records across pages. The response is simulated; no backend is needed. Use the [playground](/playground/) to compare latency, failures, sizes, themes and dataset sizes.
+
+The example source is available in [website/src/components/demos](https://github.com/Onurlulardan/react-lookup-select/tree/main/website/src/components/demos).

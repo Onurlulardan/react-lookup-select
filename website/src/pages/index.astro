@@ -1,6 +1,7 @@
 ---
 import SiteLayout from '../layouts/SiteLayout.astro';
 import Demo from '../components/demos/Picker';
+import { records } from '../fixtures/records';
 import { Code } from 'astro:components';
 const sample = `import { LookupSelect } from 'react-lookup-select';
 import 'react-lookup-select/styles.css';
@@ -34,6 +35,13 @@ import 'react-lookup-select/styles.css';
     </div>
     <div class="panel">
       <div class="panel-heading"><span>Purchase order / Inventory</span><span>Live component</span></div>
+      <div class="inventory-preview">
+        <table aria-label="Sample inventory records">
+          <thead><tr><th>SKU</th><th>Part</th><th>Stock</th></tr></thead>
+          <tbody>{records.slice(0, 4).map(row => <tr><td>{row.code}</td><td>{row.name}</td><td>{row.stock}</td></tr>)}</tbody>
+        </table>
+        <p>4 of 8 sample records</p>
+      </div>
       <Demo client:load />
       <div class="panel-heading" style="border-top:1px solid var(--line);border-bottom:0"><span>8 parts · multiple selection</span><a href="/docs/selection/">See selection guide →</a></div>
     </div>
@@ -70,3 +78,12 @@ import 'react-lookup-select/styles.css';
     });
   </script>
 </SiteLayout>
+<style>
+  .inventory-preview { padding: 14px 20px 0; }
+  .inventory-preview table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
+  .inventory-preview :is(th, td) { padding: 9px 5px; border-bottom: 1px solid var(--line); }
+  .inventory-preview th { color: var(--muted); font-weight: 500; }
+  .inventory-preview td:first-child { font-family: var(--mono); font-size: 12px; }
+  .inventory-preview :is(th, td):last-child { text-align: right; font-variant-numeric: tabular-nums; }
+  .inventory-preview p { font-size: 11px; color: var(--muted); margin-top: 8px; }
+</style>

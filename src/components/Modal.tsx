@@ -56,7 +56,11 @@ export function Modal({
   }, [onClose, onConfirm]);
 
   useCommitEffect(() => {
-    if (isOpen) setPortalTarget(themeRootRef?.current?.ownerDocument.body ?? document.body);
+    if (isOpen) {
+      const owner = themeRootRef?.current?.ownerDocument ??
+        (typeof document === 'undefined' ? undefined : document);
+      setPortalTarget(owner?.body ?? null);
+    }
   }, [isOpen, themeRootRef]);
 
   useCommitEffect(() => {
@@ -70,8 +74,8 @@ export function Modal({
       const computed = window.getComputedStyle(root);
       for (const name of mirrored) overlay.style.removeProperty(name);
       mirrored.clear();
-      for (const name of Array.from(computed)) {
-        if (!name.startsWith('--lookup-select-')) continue;
+      for (const name of new Set([...Array.from(computed), ...Array.from(root.style)])) {
+        if (!name.startsWith('--')) continue;
         overlay.style.setProperty(name, computed.getPropertyValue(name));
         mirrored.add(name);
       }
@@ -79,13 +83,14 @@ export function Modal({
     syncTheme();
 
     // The instance may inherit overrides from an ancestor theme or root class.
-    const observer = new MutationObserver(syncTheme);
+    const Observer = window.MutationObserver;
+    const observer = Observer && new Observer(syncTheme);
     for (let element: HTMLElement | null = root; element; element = element.parentElement) {
-      observer.observe(element, { attributes: true, attributeFilter: ['class', 'style'] });
+      observer?.observe(element, { attributes: true, attributeFilter: ['class', 'style'] });
     }
     window.addEventListener('resize', syncTheme);
     return () => {
-      observer.disconnect();
+      observer?.disconnect();
       window.removeEventListener('resize', syncTheme);
       for (const name of mirrored) overlay.style.removeProperty(name);
     };
@@ -97,11 +102,17 @@ export function Modal({
     if (!isOpen || !dialog || !overlay) return;
 
     const current = dialog.ownerDocument.activeElement;
-    const previous = current instanceof HTMLElement && current !== dialog.ownerDocument.body ? current : null;
+    const HTMLElement = dialog.ownerDocument.defaultView?.HTMLElement;
+    const previous = HTMLElement && current instanceof HTMLElement && current !== dialog.ownerDocument.body
+      ? current
+      : null;
+    const trigger = triggerRef?.current;
     return registerDialog({
       dialog,
       overlay,
-      restore: previous?.closest('[role="dialog"]') ? previous : triggerRef?.current ?? previous,
+      restore: previous && (trigger?.contains(previous) || previous.closest('[role="dialog"]'))
+        ? previous
+        : trigger ?? previous,
       close: () => callbacks.current.onClose(),
       confirm: () => callbacks.current.onConfirm?.(),
       setActive,

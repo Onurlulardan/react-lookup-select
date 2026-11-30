@@ -301,6 +301,10 @@
   pointer-events: none;
 }
 
+.lookup-select__custom-modal-content {
+  display: contents;
+}
+
 .lookup-select__modal {
   background: var(--lookup-select-color-bg);
   border-radius: var(--lookup-select-border-radius-lg);

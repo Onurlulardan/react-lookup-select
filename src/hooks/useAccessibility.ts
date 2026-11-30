@@ -11,8 +11,8 @@ export function isNestedControl(event: MouseEvent<HTMLElement>) {
   return Boolean(control && control !== event.currentTarget && event.currentTarget.contains(control));
 }
 
-export function isConfirmShortcut(event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'repeat' | 'altKey'>) {
-  return event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.repeat && !event.altKey;
+export function isConfirmShortcut(event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'altKey'>) {
+  return event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.altKey;
 }
 
 /** Focus belongs to the row; embedded controls retain their native keyboard behavior. */
@@ -38,6 +38,24 @@ export function useRowNavigation<T>(
     if (node) {
       pendingFocus.current = null;
       node.focus({ preventScroll: Boolean(reveal) });
+    }
+  };
+
+  const navigate = (event: KeyboardEvent<HTMLElement>, index: number) => {
+    if (event.defaultPrevented || event.target !== event.currentTarget ||
+        event.ctrlKey || event.metaKey || event.altKey || event.nativeEvent.isComposing) return;
+    const key = event.key;
+    if (key !== 'Home' && key !== 'End' && key !== 'ArrowDown' && key !== 'ArrowUp') return;
+    event.preventDefault();
+    const step = key === 'End' || key === 'ArrowUp' ? -1 : 1;
+    const edge = step === 1 ? 0 : rows.length - 1;
+    let next = index < 0 || key === 'Home' || key === 'End' ? edge : index + step;
+    while (next >= 0 && next < rows.length) {
+      if (enabled[next]) {
+        focusRow(next);
+        return;
+      }
+      next += step;
     }
   };
 
@@ -75,12 +93,14 @@ export function useRowNavigation<T>(
     gridProps: {
       ref: (node: HTMLElement | null) => { gridRef.current = node; },
       tabIndex: tabIndex < 0 ? 0 : -1,
+      onKeyDown: (event: KeyboardEvent<HTMLElement>) => navigate(event, -1),
       onFocus: (event: FocusEvent<HTMLElement>) => {
         const row = event.target.closest('[data-lookup-row]');
         rowHadFocus.current = Boolean(row && event.currentTarget.contains(row));
       },
       onBlur: (event: FocusEvent<HTMLElement>) => {
-        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
+        const related = event.relatedTarget;
+        if (related && (!event.currentTarget.contains(related) || !related.closest('[data-lookup-row]'))) {
           rowHadFocus.current = false;
           pendingFocus.current = null;
         }
@@ -102,19 +122,7 @@ export function useRowNavigation<T>(
           if (!event.repeat && enabled[index]) toggle(rows[index]);
           return;
         }
-        const first = event.key === 'Home';
-        const last = event.key === 'End';
-        if (!first && !last && event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-        event.preventDefault();
-        const step = last || event.key === 'ArrowUp' ? -1 : 1;
-        let next = first ? 0 : last ? rows.length - 1 : index + step;
-        while (next >= 0 && next < rows.length) {
-          if (enabled[next]) {
-            focusRow(next);
-            break;
-          }
-          next += step;
-        }
+        navigate(event, index);
       },
     }),
   };

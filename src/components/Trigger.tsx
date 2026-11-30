@@ -62,7 +62,7 @@ export function Trigger<T>({
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         aria-controls={isOpen ? dialogId : undefined}
-        onClick={(event) => { if (!isNestedControl(event)) onToggle(); }}
+        onClick={onToggle}
         onKeyDown={handleTriggerKey}
         className={className}
         style={style}

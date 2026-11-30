@@ -9,28 +9,29 @@ interface DialogEntry {
   setActive: (active: boolean) => void;
 }
 
-const stacks = new WeakMap<Document, DialogEntry[]>();
-const scrollLocks = new WeakMap<Document, () => void>();
+const stacks = new WeakMap<Document, { entries: DialogEntry[]; unlock: () => void }>();
 
 export function hasActiveDialog(document: Document) {
-  return Boolean(stacks.get(document)?.length);
+  return Boolean(stacks.get(document)?.entries.length);
 }
 
 const focusableSelector = 'a[href], area[href], button, input, select, textarea, iframe, summary, audio[controls], video[controls], [tabindex], [contenteditable]:not([contenteditable="false"])';
 
+function canFocus(element: HTMLElement) {
+  return !element.matches(':disabled, [aria-disabled="true"]') &&
+    !element.closest('[hidden], [inert], [aria-hidden="true"]') &&
+    element.getClientRects().length > 0 &&
+    element.ownerDocument.defaultView?.getComputedStyle(element).visibility === 'visible';
+}
+
 function tabbable(dialog: HTMLElement) {
-  const window = dialog.ownerDocument.defaultView;
-  if (!window) return [];
   return Array.from(dialog.querySelectorAll<HTMLElement>(focusableSelector))
     .filter((element) => {
       if (element.tabIndex < 0 && !(
         element.isContentEditable && !element.hasAttribute('tabindex') &&
         !element.parentElement?.isContentEditable
       )) return false;
-      if (element.matches(':disabled, [aria-disabled="true"]') ||
-          element.closest('[hidden], [inert], [aria-hidden="true"]') ||
-          !element.getClientRects().length) return false;
-      return window.getComputedStyle(element).visibility === 'visible';
+      return canFocus(element);
     })
     .sort((left, right) => (left.tabIndex || Infinity) - (right.tabIndex || Infinity));
 }
@@ -58,12 +59,11 @@ export function registerDialog(entry: DialogEntry) {
   const document = entry.dialog.ownerDocument;
   let stack = stacks.get(document);
   if (!stack) {
-    stack = [];
+    stack = { entries: [], unlock: lockScroll(document.body) };
     stacks.set(document, stack);
   }
-  const dialogs = stack;
+  const { entries: dialogs, unlock } = stack;
   const previous = dialogs[dialogs.length - 1];
-  if (!previous) scrollLocks.set(document, lockScroll(document.body));
   dialogs.push(entry);
 
   const setActive = (target: DialogEntry, active: boolean) => {
@@ -82,7 +82,7 @@ export function registerDialog(entry: DialogEntry) {
       if (!event.repeat) entry.close();
     } else if (entry.confirm && isConfirmShortcut(event)) {
       event.preventDefault();
-      entry.confirm();
+      if (!event.repeat) entry.confirm();
     } else if (event.key === 'Tab') {
       const targets = tabbable(entry.dialog);
       const active = document.activeElement;
@@ -102,9 +102,20 @@ export function registerDialog(entry: DialogEntry) {
   document.addEventListener('focusin', handleFocus);
   const Observer = document.defaultView?.MutationObserver;
   const observer = Observer && new Observer(() => {
-    if (isTop() && !entry.dialog.contains(document.activeElement)) focusDialog(entry.dialog);
+    if (!isTop()) return;
+    const active = document.activeElement;
+    const HTMLElement = document.defaultView?.HTMLElement;
+    if (!entry.dialog.contains(active) ||
+        (HTMLElement && active instanceof HTMLElement && !canFocus(active))) {
+      focusDialog(entry.dialog);
+    }
   });
-  observer?.observe(entry.dialog, { childList: true, subtree: true });
+  observer?.observe(entry.dialog, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['hidden', 'inert', 'disabled', 'aria-hidden', 'aria-disabled', 'style', 'class'],
+  });
 
   return () => {
     const wasTop = isTop();
@@ -118,15 +129,15 @@ export function registerDialog(entry: DialogEntry) {
 
     if (!dialogs.length) {
       stacks.delete(document);
-      scrollLocks.get(document)?.();
-      scrollLocks.delete(document);
+      unlock();
     }
     if (wasTop) {
       const next = dialogs[dialogs.length - 1];
       if (next) setActive(next, true);
       if (entry.restore?.isConnected && (!next || next.dialog.contains(entry.restore))) {
         entry.restore.focus({ preventScroll: true });
-      } else if (next) {
+      }
+      if (next && !next.dialog.contains(document.activeElement)) {
         focusDialog(next.dialog);
       }
     }

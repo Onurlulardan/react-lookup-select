@@ -494,13 +494,13 @@ export function LookupSelect<T = any>(props: LookupSelectProps<T>) {
           onClose: cancelSelection,
           // The custom renderer owns its dialog, focus trap, and Escape handling.
           children: (
-            <div onKeyDown={(event) => {
+            <div className="lookup-select__custom-modal-content" onKeyDown={(event) => {
               if (!modalOpen || event.defaultPrevented || event.nativeEvent.isComposing ||
                   !isConfirmShortcut(event) || !event.currentTarget.contains(event.target as Node) ||
                   hasActiveDialog(event.currentTarget.ownerDocument)) return;
               event.preventDefault();
               event.stopPropagation();
-              confirmSelection();
+              if (!event.repeat) confirmSelection();
             }}>
               {renderModalContent()}
             </div>

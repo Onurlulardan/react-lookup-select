@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import type { KeyboardEvent, MouseEvent } from 'react';
+import type { FocusEvent, KeyboardEvent, MouseEvent } from 'react';
 import { useCommitEffect } from '../internal/state';
 
 const interactive = 'button, a[href], input, select, textarea, label, summary, [contenteditable]:not([contenteditable="false"]), [role="button"], [role="link"], [role="checkbox"], [tabindex]';
 
 export function isNestedControl(event: MouseEvent<HTMLElement>) {
   const target = event.target as Element;
+  if (!event.currentTarget.contains(target)) return true;
   const control = target.closest?.(interactive);
   return Boolean(control && control !== event.currentTarget && event.currentTarget.contains(control));
 }
@@ -55,7 +56,7 @@ export function useRowNavigation<T>(
       }
       return;
     }
-    const activeRow = active?.closest('[data-lookup-row]');
+    const activeRow = active?.matches('[data-lookup-row]') ? active : null;
     const activeRowIndex = activeRow && grid.contains(activeRow)
       ? Number(activeRow.getAttribute('data-lookup-row'))
       : -1;
@@ -70,11 +71,15 @@ export function useRowNavigation<T>(
   });
 
   return {
-    focusedKey: activeKey,
+    focusedKey: rowHadFocus.current ? activeKey : undefined,
     gridProps: {
       ref: (node: HTMLElement | null) => { gridRef.current = node; },
       tabIndex: tabIndex < 0 ? 0 : -1,
-      onBlur: (event: React.FocusEvent<HTMLElement>) => {
+      onFocus: (event: FocusEvent<HTMLElement>) => {
+        const row = event.target.closest('[data-lookup-row]');
+        rowHadFocus.current = Boolean(row && event.currentTarget.contains(row));
+      },
+      onBlur: (event: FocusEvent<HTMLElement>) => {
         if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
           rowHadFocus.current = false;
           pendingFocus.current = null;
@@ -83,10 +88,11 @@ export function useRowNavigation<T>(
     },
     rowProps: (index: number, toggle: (row: T) => void) => ({
       'data-lookup-row': index,
-      tabIndex: index === tabIndex ? 0 : -1,
-      onFocus: () => {
-        rowHadFocus.current = true;
-        setActiveKey(keys[index]);
+      tabIndex: enabled[index] ? index === tabIndex ? 0 : -1 : undefined,
+      onFocus: (event: FocusEvent<HTMLElement>) => {
+        if (event.currentTarget.contains(event.target) && enabled[index]) {
+          setActiveKey(keys[index]);
+        }
       },
       onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
         if (event.defaultPrevented || event.target !== event.currentTarget ||

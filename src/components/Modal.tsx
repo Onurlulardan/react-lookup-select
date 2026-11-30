@@ -6,6 +6,7 @@ import { useCommitEffect } from '../internal/state';
 
 interface ModalProps {
   isOpen: boolean;
+  id?: string;
   onClose: () => void;
   onConfirm?: () => void;
   title?: string;
@@ -16,7 +17,7 @@ interface ModalProps {
   ariaLabelledBy?: string;
   ariaDescribedBy?: string;
   closeButtonLabel?: string;
-  triggerRef?: React.RefObject<HTMLDivElement | null>;
+  triggerRef?: React.RefObject<HTMLElement | null>;
   themeRootRef?: React.RefObject<HTMLDivElement | null>;
   themeClassName?: string;
   selectionAnnouncement?: string;
@@ -25,6 +26,7 @@ interface ModalProps {
 
 export function Modal({
   isOpen,
+  id,
   onClose,
   onConfirm,
   title = 'Select Record',
@@ -119,6 +121,7 @@ export function Modal({
     >
       <div
         ref={modalRef}
+        id={id}
         role="dialog"
         aria-modal={active ? true : undefined}
         aria-label={ariaLabel ?? (!title ? 'Select Record' : undefined)}

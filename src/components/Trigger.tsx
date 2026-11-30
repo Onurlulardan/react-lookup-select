@@ -19,7 +19,7 @@ interface TriggerProps<T> {
   renderTrigger?: (selected: T | T[] | null) => React.ReactNode;
   onClear?: () => void;
   onRemoveTag?: (item: T) => void;
-  triggerRef?: React.Ref<HTMLElement>;
+  triggerRef?: (node: HTMLElement | null) => void;
   dialogId?: string;
   clearLabel?: string;
 }
@@ -56,7 +56,7 @@ export function Trigger<T>({
   if (renderTrigger) {
     return (
       <div
-        ref={triggerRef as React.Ref<HTMLDivElement>}
+        ref={triggerRef}
         role="button"
         tabIndex={0}
         aria-haspopup="dialog"
@@ -80,7 +80,7 @@ export function Trigger<T>({
       onClick={(event) => { if (!isNestedControl(event)) onToggle(); }}
     >
       <button
-        ref={triggerRef as React.Ref<HTMLButtonElement>}
+        ref={triggerRef}
         type="button"
         className="lookup-select__trigger-open"
         aria-label={selectedItems.length > 0 ? selectedItems.map((item) => mapper.getText(item)).join(', ') : placeholder}

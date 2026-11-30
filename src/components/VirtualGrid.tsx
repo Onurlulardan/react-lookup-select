@@ -245,7 +245,7 @@ export function VirtualGrid<T>(props: VirtualGridProps<T>) {
             return (
               <div
                 key={keys[index]}
-                className={`lookup-select__virtual-row ${selected ? 'lookup-select__row--selected' : ''} ${disabled ? 'lookup-select__row--disabled' : ''}`}
+                className={`lookup-select__virtual-row ${selected ? 'lookup-select__row--selected lookup-select__virtual-row--selected' : ''} ${disabled ? 'lookup-select__row--disabled lookup-select__virtual-row--disabled' : ''}`}
                 style={{ top: index * rowHeight, height: rowHeight }}
                 role="row"
                 aria-rowindex={index + 2}
@@ -266,6 +266,7 @@ export function VirtualGrid<T>(props: VirtualGridProps<T>) {
                             className="lookup-select__checkbox"
                             checked={selected}
                             disabled={disabled}
+                            tabIndex={-1}
                             aria-label={selectRowLabel(mapper.getText(row))}
                             onChange={toggle}
                           />

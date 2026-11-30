@@ -240,13 +240,14 @@ export function Grid<T>({
               >
                 {/* Checkbox cell for multiple mode */}
                 {mode === 'multiple' && (
-                  <td className="lookup-select__table-cell lookup-select__table-cell--checkbox">
+                  <td role="gridcell" className="lookup-select__table-cell lookup-select__table-cell--checkbox">
                     <div className="lookup-select__checkbox" onClick={(e) => e.stopPropagation()}>
                       <input
                         type="checkbox"
                         checked={selected}
                         onChange={() => onRowToggle(row)}
                         disabled={disabled}
+                        tabIndex={-1}
                         aria-label={selectRowLabel(mapper.getText(row))}
                       />
                     </div>

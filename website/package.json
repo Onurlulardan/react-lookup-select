@@ -6,7 +6,8 @@
     "dev": "astro dev",
     "build": "astro build",
     "check": "node scripts/check-boundaries.mjs && astro check",
-    "preview": "astro preview"
+    "preview": "astro preview",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "astro": "^5.13.0",
@@ -23,6 +24,7 @@
     "@astrojs/check": "^0.9.4",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
-    "typescript": "^5.9.2"
+    "typescript": "^5.9.2",
+    "@playwright/test": "^1.56.1"
   }
 }

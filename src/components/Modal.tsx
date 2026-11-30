@@ -245,7 +245,6 @@ export function ModalFooter({
           type="button"
           className="lookup-select__button lookup-select__button--primary"
           onClick={onConfirm}
-          disabled={selectedCount === 0}
         >
           {confirmText}
         </button>

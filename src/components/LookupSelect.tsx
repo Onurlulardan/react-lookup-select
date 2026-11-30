@@ -1,6 +1,6 @@
 import React from 'react';
-import { LookupSelectProps } from '../internal/types';
-import { useLookupSelectState } from '../internal/state';
+import { LookupSelectProps, QueryState } from '../internal/types';
+import { useCommitEffect, useLookupSelectState } from '../internal/state';
 import {
   useKeyboardNavigation,
   useFocusManagement,
@@ -11,6 +11,11 @@ import { Modal, SearchInput, ModalFooter } from './Modal';
 import { Grid } from './Grid';
 import { VirtualGrid } from './VirtualGrid';
 import { Pagination } from './Pagination';
+import { createQueryState } from '../internal/core';
+
+function normalizePageSize(size: number): number | undefined {
+  return Number.isFinite(size) && size >= 1 ? Math.trunc(size) : undefined;
+}
 
 /**
  * LookupSelect - Headless React lookup select component with modal and grid
@@ -20,7 +25,7 @@ export function LookupSelect<T = any>(props: LookupSelectProps<T>) {
     columns,
     mapper,
     mode = 'single',
-    data = [],
+    data,
     dataSource,
     variant = 'default',
     size = 'medium',
@@ -37,6 +42,7 @@ export function LookupSelect<T = any>(props: LookupSelectProps<T>) {
     theme,
     i18n,
     pageSize = 20,
+    onQueryChange,
     selectableRow,
     virtualization = false,
     virtualRowHeight = 40,
@@ -45,19 +51,32 @@ export function LookupSelect<T = any>(props: LookupSelectProps<T>) {
     virtualThreshold = 100,
   } = props;
 
-  // Headless state management
+  const [serverResult, setServerResult] = React.useState<{
+    source: NonNullable<typeof dataSource>;
+    query: QueryState;
+    attempt: number;
+    rows: T[];
+    total: number;
+    error?: string;
+  }>();
+  const sourceResult = serverResult?.source === dataSource ? serverResult : undefined;
+
   const {
     modalOpen,
     openModal,
-    currentSelections,
+    committedRows,
+    draftRows,
+    selectedIds,
     toggleRowSelection,
+    togglePageSelection,
     clearSelections,
+    clearCommitted,
+    removeCommitted,
+    isEligible,
     isRowSelected,
-    updateQuery,
-    getCurrentQuery,
     confirmSelection,
     cancelSelection,
-  } = useLookupSelectState(props);
+  } = useLookupSelectState(props, sourceResult?.rows);
 
   // i18n defaults - comprehensive multilingual support
   const texts = {
@@ -82,165 +101,183 @@ export function LookupSelect<T = any>(props: LookupSelectProps<T>) {
     ...i18n,
   };
 
-  // Hybrid mode optimization: Increase page size for virtualization
-  const optimizedPageSize = React.useMemo(() => {
-    if (dataSource && virtualization) {
-      // For hybrid mode, fetch larger chunks (5-10x virtual container capacity)
-      const containerCapacity = Math.ceil(
-        virtualContainerHeight / virtualRowHeight
-      );
-      return Math.max(pageSize, containerCapacity * 5); // 5x buffer for smooth scrolling
-    }
-    return pageSize;
-  }, [
-    dataSource,
-    virtualization,
-    virtualContainerHeight,
-    virtualRowHeight,
-    pageSize,
-  ]);
+  const minimumPageSize = dataSource && virtualization
+    ? normalizePageSize(Math.ceil(virtualContainerHeight / virtualRowHeight) * 5) ?? 1
+    : 1;
+  const configuredPageSize = normalizePageSize(pageSize) ?? 20;
+  const [queryState, setQueryState] = React.useState(() => ({
+    configuredPageSize,
+    minimumPageSize,
+    requestedPageSize: configuredPageSize,
+    query: {
+      ...createQueryState(Math.max(configuredPageSize, minimumPageSize)),
+      search: '',
+    } as QueryState,
+  }));
+  const { query } = queryState;
 
-  // Accessibility hooks
+  if (queryState.configuredPageSize !== configuredPageSize ||
+      queryState.minimumPageSize !== minimumPageSize) {
+    const requestedPageSize = queryState.configuredPageSize !== configuredPageSize
+      ? configuredPageSize
+      : queryState.requestedPageSize;
+    const effectivePageSize = Math.max(requestedPageSize, minimumPageSize);
+    setQueryState({
+      configuredPageSize,
+      minimumPageSize,
+      requestedPageSize,
+      query: effectivePageSize === query.pageSize ? query : {
+        ...query,
+        pageSize: effectivePageSize,
+        page: 1,
+      },
+    });
+  }
+
+  const updateQuery = React.useCallback((
+    updates: Partial<Omit<QueryState, 'pageSize'>>,
+    expectedQuery?: QueryState
+  ) => {
+    setQueryState((current) => {
+      const previous = current.query;
+      if (expectedQuery && previous !== expectedQuery) return current;
+      const next = { ...previous, ...updates };
+      if (next.search !== previous.search ||
+          next.sortBy !== previous.sortBy ||
+          next.sortDir !== previous.sortDir) {
+        next.page = 1;
+      }
+      if (next.page === previous.page &&
+          next.search === previous.search &&
+          next.sortBy === previous.sortBy &&
+          next.sortDir === previous.sortDir) {
+        return current;
+      }
+      return { ...current, query: next };
+    });
+  }, []);
+
+  const lastReportedQuery = React.useRef(query);
+  React.useEffect(() => {
+    if (lastReportedQuery.current === query) return;
+    lastReportedQuery.current = query;
+    onQueryChange?.(query);
+  }, [query, onQueryChange]);
+
+  const [searchDraft, setSearchDraft] = React.useState<string>();
+  const [attempt, setAttempt] = React.useState(0);
+  const [searchContext, setSearchContext] = React.useState({ modalOpen, dataSource });
+  if (searchContext.modalOpen !== modalOpen || searchContext.dataSource !== dataSource) {
+    setSearchContext({ modalOpen, dataSource });
+    setSearchDraft(undefined);
+    setAttempt(attempt + 1);
+  }
+  const effectiveSearch = query.search ?? '';
+  const searchValue = searchDraft ?? effectiveSearch;
+
+  useCommitEffect(() => {
+    if (!modalOpen || !dataSource || searchDraft === undefined) return;
+    const timer = setTimeout(() => {
+      updateQuery({ search: searchDraft });
+      setSearchDraft(undefined);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [modalOpen, dataSource, searchDraft, updateQuery]);
+
+  const handleSearchChange = (search: string) => {
+    if (dataSource) setSearchDraft(search === effectiveSearch ? undefined : search);
+    else updateQuery({ search });
+  };
+
+  const retry = () => setAttempt((current) => current + 1);
+  const currentResult = sourceResult?.query === query && sourceResult.attempt === attempt
+    ? sourceResult
+    : undefined;
+
+  useCommitEffect(() => {
+    if (!modalOpen || !dataSource) return;
+    let active = true;
+
+    const load = async () => {
+      try {
+        const result = await dataSource(query);
+        if (!active) return;
+
+        const lastPage = Math.max(1, Math.ceil(result.total / query.pageSize));
+        setServerResult({
+          source: dataSource,
+          query,
+          attempt,
+          rows: query.page > lastPage ? [] : result.rows,
+          total: result.total,
+        });
+        if (query.page > lastPage) updateQuery({ page: lastPage }, query);
+      } catch (err) {
+        if (!active) return;
+        setServerResult((previous) => ({
+          source: dataSource,
+          query,
+          attempt,
+          rows: [],
+          total: previous?.source === dataSource ? previous.total : 0,
+          error: err instanceof Error ? err.message || err.name : 'Error occurred while loading data',
+        }));
+      }
+    };
+
+    // StrictMode may clean up and replay setup before the request starts.
+    queueMicrotask(() => { if (active) void load(); });
+    return () => { active = false; };
+  }, [dataSource, modalOpen, query, attempt, updateQuery]);
+
+  const loading = Boolean(dataSource && modalOpen && !currentResult);
+  const error = dataSource && modalOpen ? currentResult?.error : undefined;
+  const currentData = React.useMemo(() => {
+    if (dataSource) return currentResult?.rows ?? [];
+    if (!data) return [];
+    if (!effectiveSearch) return data;
+
+    const search = effectiveSearch.toLowerCase();
+    return data.filter((row) => columns.some((column) =>
+      row[column.key as keyof T]?.toString().toLowerCase().includes(search)
+    ));
+  }, [dataSource, currentResult, data, effectiveSearch, columns]);
+  const totalCount = dataSource ? sourceResult?.total ?? 0 : currentData.length;
+  const { page: currentPage, pageSize: effectivePageSize, sortBy, sortDir } = query;
+  const totalPages = Math.ceil(totalCount / effectivePageSize);
+
+  const handlePageChange = (page: number) => {
+    if (!Number.isFinite(page)) return;
+    updateQuery({ page: Math.min(Math.max(1, Math.trunc(page)), Math.max(1, totalPages)) });
+  };
+  const handleSortChange = (sortBy: string, sortDir: 'asc' | 'desc') =>
+    updateQuery({ sortBy, sortDir });
+  const handlePageSizeChange = (size: number) => {
+    const requestedPageSize = normalizePageSize(size);
+    if (requestedPageSize === undefined) return;
+    setQueryState((current) => {
+      const effectivePageSize = Math.max(requestedPageSize, current.minimumPageSize);
+      return {
+        ...current,
+        requestedPageSize,
+        query: effectivePageSize === current.query.pageSize ? current.query : {
+          ...current.query,
+          pageSize: effectivePageSize,
+          page: 1,
+        },
+      };
+    });
+  };
+
   useScreenReaderAnnouncements();
-
   useFocusManagement(modalOpen);
-
   useKeyboardNavigation({
     isModalOpen: modalOpen,
     onConfirm: confirmSelection,
-    currentData: [],
-    selectedRows: currentSelections,
+    currentData,
+    selectedRows: draftRows,
     mode,
   });
-
-  // Search state
-  const [searchValue, setSearchValue] = React.useState('');
-  const [loading, setLoading] = React.useState(false);
-  const [error, setError] = React.useState<string | undefined>();
-
-  // Server-side data state
-  const [serverData, setServerData] = React.useState<T[]>([]);
-  const [totalCount, setTotalCount] = React.useState(0);
-  const [currentPage, setCurrentPage] = React.useState(1);
-  const [sortState, setSortState] = React.useState<{
-    sortBy?: string;
-    sortDir?: 'asc' | 'desc';
-  }>({});
-
-  // Debounced search value for server-side data (prevents fetch on every keystroke)
-  const [debouncedSearch, setDebouncedSearch] = React.useState('');
-  const debounceTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const handleSearchChange = React.useCallback(
-    (value: string) => {
-      setSearchValue(value);
-
-      if (dataSource) {
-        // Debounce server-side search (300ms)
-        if (debounceTimerRef.current) {
-          clearTimeout(debounceTimerRef.current);
-        }
-        debounceTimerRef.current = setTimeout(() => {
-          setDebouncedSearch(value);
-          setCurrentPage(1);
-          updateQuery({ search: value, page: 1 });
-        }, 300);
-      } else {
-        // Client-side filtering: immediate
-        updateQuery({ search: value, page: 1 });
-      }
-    },
-    [updateQuery, dataSource]
-  );
-
-  // Cleanup debounce timer
-  React.useEffect(() => {
-    return () => {
-      if (debounceTimerRef.current) {
-        clearTimeout(debounceTimerRef.current);
-      }
-    };
-  }, []);
-
-  // Filtered data - client-side filtering if data provided
-  const filteredData = React.useMemo(() => {
-    if (!searchValue || dataSource) {
-      return data;
-    }
-
-    return data.filter((item) => {
-      // Search in all columns
-      return columns.some((column) => {
-        const cellValue = item[column.key as keyof T];
-        return cellValue
-          ?.toString()
-          .toLowerCase()
-          .includes(searchValue.toLowerCase());
-      });
-    });
-  }, [data, searchValue, columns, dataSource]);
-
-  // Data source - client vs server-side
-  const currentData = dataSource ? serverData : filteredData;
-
-  const loadServerData = React.useCallback(async () => {
-    if (!dataSource) return;
-
-    setLoading(true);
-    setError(undefined);
-
-    try {
-      const query = {
-        search: debouncedSearch,
-        page: currentPage,
-        pageSize: optimizedPageSize,
-        sortBy: sortState.sortBy,
-        sortDir: sortState.sortDir,
-      };
-      const result = await dataSource(query);
-
-      setServerData(result.rows);
-      setTotalCount(result.total);
-      setLoading(false);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Error occurred while loading data'
-      );
-      setLoading(false);
-    }
-  }, [
-    dataSource,
-    debouncedSearch,
-    currentPage,
-    optimizedPageSize,
-    sortState,
-  ]);
-
-  // Load data when modal opens or query changes
-  React.useEffect(() => {
-    if (dataSource && modalOpen) {
-      loadServerData();
-    }
-  }, [dataSource, modalOpen, loadServerData]);
-
-  // Page change handler
-  const handlePageChange = React.useCallback(
-    (newPage: number) => {
-      setCurrentPage(newPage);
-      updateQuery({ page: newPage });
-    },
-    [updateQuery]
-  );
-
-  // Sort change handler
-  const handleSortChange = React.useCallback(
-    (sortBy: string, sortDir: 'asc' | 'desc') => {
-      setSortState({ sortBy, sortDir });
-      setCurrentPage(1);
-      updateQuery({ sortBy, sortDir, page: 1 });
-    },
-    [updateQuery]
-  );
 
   // Virtualization logic
   const shouldUseVirtualization = React.useMemo(() => {
@@ -266,62 +303,30 @@ export function LookupSelect<T = any>(props: LookupSelectProps<T>) {
     ]
   );
 
-  // Grid component with current data - Performance optimized with useCallback
-  const renderGridComponent = React.useCallback(() => {
+  const renderGridComponent = () => {
     const commonGridProps = {
       data: currentData,
       columns,
       mode,
       mapper,
-      selectedRows: currentSelections,
       onRowToggle: toggleRowSelection,
+      onPageToggle: () => togglePageSelection(currentData),
       isRowSelected,
       selectableRow,
       loading,
       error,
       emptyText: texts.emptyText,
-      onRetry: dataSource ? loadServerData : undefined,
+      onRetry: dataSource ? retry : undefined,
       className: classNames?.grid,
       style: styles?.grid,
-      currentSort: dataSource
-        ? {
-            sortBy: sortState.sortBy || '',
-            sortDir: sortState.sortDir || 'asc',
-          }
-        : undefined,
+      currentSort: { sortBy, sortDir },
       onSort: dataSource ? handleSortChange : undefined,
     };
 
-    if (shouldUseVirtualization) {
-      return (
-        <VirtualGrid
-          {...commonGridProps}
-          virtualization={virtualizationConfig}
-        />
-      );
-    }
-
-    return <Grid {...commonGridProps} />;
-  }, [
-    currentData,
-    columns,
-    mode,
-    mapper,
-    currentSelections,
-    toggleRowSelection,
-    isRowSelected,
-    selectableRow,
-    loading,
-    error,
-    texts.emptyText,
-    classNames?.grid,
-    styles?.grid,
-    dataSource,
-    getCurrentQuery,
-    handleSortChange,
-    shouldUseVirtualization,
-    virtualizationConfig,
-  ]);
+    return shouldUseVirtualization
+      ? <VirtualGrid {...commonGridProps} virtualization={virtualizationConfig} />
+      : <Grid {...commonGridProps} />;
+  };
 
   // Custom render prop helpers
   const renderModalContent = () => {
@@ -350,29 +355,10 @@ export function LookupSelect<T = any>(props: LookupSelectProps<T>) {
             ? renderGrid({
                 data: currentData,
                 columns,
-                selectedIds: currentSelections.map(mapper.getId),
+                selectedIds: Array.from(selectedIds),
                 onRowSelect: toggleRowSelection,
                 onSelectAll:
-                  mode === 'multiple'
-                    ? () => {
-                        // Toggle all selectable rows
-                        const selectableData = selectableRow
-                          ? currentData.filter(selectableRow)
-                          : currentData;
-                        const allSelected = selectableData.every((row) =>
-                          isRowSelected(row)
-                        );
-                        if (allSelected) {
-                          clearSelections();
-                        } else {
-                          selectableData.forEach((row) => {
-                            if (!isRowSelected(row)) {
-                              toggleRowSelection(row);
-                            }
-                          });
-                        }
-                      }
-                    : undefined,
+                  mode === 'multiple' ? () => togglePageSelection(currentData) : undefined,
                 onClearAll: clearSelections,
                 loading,
                 error,
@@ -381,10 +367,10 @@ export function LookupSelect<T = any>(props: LookupSelectProps<T>) {
                 virtualization: shouldUseVirtualization
                   ? virtualizationConfig
                   : undefined,
-                selectableRow,
+                selectableRow: isEligible,
                 onSortChange: handleSortChange,
-                sortBy: sortState.sortBy,
-                sortDir: sortState.sortDir,
+                sortBy,
+                sortDir,
               })
             : renderGridComponent()}
 
@@ -393,13 +379,13 @@ export function LookupSelect<T = any>(props: LookupSelectProps<T>) {
             <Pagination
               currentPage={currentPage}
               totalCount={totalCount}
-              pageSize={optimizedPageSize}
+              pageSize={effectivePageSize}
               onPageChange={handlePageChange}
               i18n={{
                 previousPage: i18n?.previousPage,
                 nextPage: i18n?.nextPage,
                 pageLabel: i18n?.paginationInfo
-                  ? (pageNum) => i18n.paginationInfo!(pageNum, Math.ceil(totalCount / optimizedPageSize))
+                  ? (pageNum) => i18n.paginationInfo!(pageNum, totalPages)
                   : undefined,
               }}
             />
@@ -409,12 +395,10 @@ export function LookupSelect<T = any>(props: LookupSelectProps<T>) {
             renderPagination &&
             renderPagination({
               currentPage,
-              totalPages: Math.ceil(totalCount / optimizedPageSize),
+              totalPages,
               onPageChange: handlePageChange,
-              pageSize: optimizedPageSize,
-              onPageSizeChange: (_newSize) => {
-                // Page size change logic can be added here
-              },
+              pageSize: effectivePageSize,
+              onPageSizeChange: handlePageSizeChange,
               totalCount,
               loading,
             })}
@@ -423,14 +407,15 @@ export function LookupSelect<T = any>(props: LookupSelectProps<T>) {
         {/* Footer */}
         {renderFooter ? (
           renderFooter({
-            selectedCount: currentSelections.length,
+            selectedCount: draftRows.length,
             totalCount,
             onConfirm: confirmSelection,
             onCancel: cancelSelection,
             currentPage,
-            totalPages: Math.ceil(totalCount / optimizedPageSize),
+            totalPages,
             onPageChange: handlePageChange,
-            pageSize: optimizedPageSize,
+            pageSize: effectivePageSize,
+            onPageSizeChange: dataSource ? handlePageSizeChange : undefined,
             loading,
             mode,
           })
@@ -440,7 +425,7 @@ export function LookupSelect<T = any>(props: LookupSelectProps<T>) {
             onCancel={cancelSelection}
             confirmText={texts.confirmText}
             cancelText={texts.cancelText}
-            selectedCount={currentSelections.length}
+            selectedCount={draftRows.length}
           />
         )}
       </>
@@ -496,7 +481,7 @@ export function LookupSelect<T = any>(props: LookupSelectProps<T>) {
       <Trigger
         isOpen={modalOpen}
         onToggle={openModal}
-        selectedItems={currentSelections}
+        selectedItems={committedRows}
         placeholder={texts.triggerPlaceholder}
         icon={icon}
         mapper={mapper}
@@ -504,8 +489,8 @@ export function LookupSelect<T = any>(props: LookupSelectProps<T>) {
         className={classNames?.trigger}
         style={styles?.trigger}
         renderTrigger={renderTrigger}
-        onClear={clearSelections}
-        onRemoveTag={(item) => toggleRowSelection(item)}
+        onClear={clearCommitted}
+        onRemoveTag={removeCommitted}
       />
 
       {renderModal ? (
@@ -516,8 +501,8 @@ export function LookupSelect<T = any>(props: LookupSelectProps<T>) {
           title: modalTitle || texts.modalTitle,
           loading,
           error,
-          query: getCurrentQuery(),
-          selectedCount: currentSelections.length,
+          query,
+          selectedCount: draftRows.length,
           totalCount,
         })
       ) : (

@@ -1,4 +1,5 @@
 import React from 'react';
+import { canSelectRow, getPageSelection } from '../internal/core';
 import {
   ColumnDef,
   ValueMapper,
@@ -11,12 +12,13 @@ interface VirtualGridProps<T> {
   columns: ColumnDef<T>[];
   mode: SelectMode;
   mapper: ValueMapper<T>;
-  selectedRows: T[];
+  onPageToggle: () => void;
   onRowToggle: (row: T) => void;
   isRowSelected: (row: T) => boolean;
   selectableRow?: (row: T) => boolean;
   loading?: boolean;
   error?: string;
+  onRetry?: () => void;
   emptyText?: string;
   className?: string;
   style?: React.CSSProperties;
@@ -37,12 +39,13 @@ export function VirtualGrid<T = any>(props: VirtualGridProps<T>) {
     columns,
     mode,
     mapper,
-    selectedRows,
+    onPageToggle,
     onRowToggle,
     isRowSelected,
     selectableRow,
     loading,
     error,
+    onRetry,
     emptyText,
     className,
     style,
@@ -52,7 +55,6 @@ export function VirtualGrid<T = any>(props: VirtualGridProps<T>) {
   } = props;
 
   const containerRef = React.useRef<HTMLDivElement>(null);
-  const headerCheckboxRef = React.useRef<HTMLInputElement>(null);
   const [scrollTop, setScrollTop] = React.useState(0);
   const [actualContainerHeight, setActualContainerHeight] = React.useState(
     virtualization.containerHeight
@@ -75,19 +77,6 @@ export function VirtualGrid<T = any>(props: VirtualGridProps<T>) {
       return () => resizeObserver.disconnect();
     }
   }, []);
-
-  // Handle header checkbox indeterminate state (respects selectableRow)
-  const selectableCount = React.useMemo(() => {
-    return selectableRow ? data.filter(selectableRow).length : data.length;
-  }, [data, selectableRow]);
-
-  React.useEffect(() => {
-    if (headerCheckboxRef.current) {
-      const hasSelected = selectedRows.length > 0;
-      const hasUnselected = selectedRows.length < selectableCount;
-      headerCheckboxRef.current.indeterminate = hasSelected && hasUnselected;
-    }
-  }, [selectedRows.length, selectableCount]);
 
   // Calculate visible range
   const itemCount = data.length;
@@ -140,6 +129,15 @@ export function VirtualGrid<T = any>(props: VirtualGridProps<T>) {
       <div className="lookup-select__grid-state">
         <div className="lookup-select__error">
           <p>Error: {error}</p>
+          {onRetry && (
+            <button
+              type="button"
+              className="lookup-select__button lookup-select__button--secondary"
+              onClick={onRetry}
+            >
+              Retry
+            </button>
+          )}
         </div>
       </div>
     );
@@ -173,19 +171,10 @@ export function VirtualGrid<T = any>(props: VirtualGridProps<T>) {
     return currentSort.sortDir === 'asc' ? '↑' : '↓';
   };
 
-  const handleCheckboxChange = (
-    row: T,
-    event: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    event.stopPropagation();
-    onRowToggle(row);
-  };
-
-  const handleRowClick = (row: T) => {
-    if (mode === 'single') {
-      onRowToggle(row);
-    }
-  };
+  const isEligible = (row: T) => canSelectRow(row, mapper, selectableRow);
+  const pageSelection = mode === 'multiple'
+    ? getPageSelection(data, (row) => mapper.getId(row), isEligible, isRowSelected)
+    : undefined;
 
   return (
     <div
@@ -197,32 +186,18 @@ export function VirtualGrid<T = any>(props: VirtualGridProps<T>) {
         <table className="lookup-select__table">
           <thead>
             <tr>
-              {mode === 'multiple' && (
+              {pageSelection && (
                 <th className="lookup-select__header-cell lookup-select__header-cell--checkbox">
                   <input
-                    ref={headerCheckboxRef}
                     type="checkbox"
                     className="lookup-select__checkbox"
-                    checked={
-                      selectedRows.length === selectableCount &&
-                      selectableCount > 0
-                    }
-                    onChange={(e) => {
-                      if (e.target.checked) {
-                        // Select all visible items
-                        data.forEach((row) => {
-                          if (
-                            !isRowSelected(row) &&
-                            (!selectableRow || selectableRow(row))
-                          ) {
-                            onRowToggle(row);
-                          }
-                        });
-                      } else {
-                        // Deselect all
-                        selectedRows.forEach((row) => onRowToggle(row));
-                      }
+                    checked={pageSelection.checked}
+                    disabled={pageSelection.eligibleRows.length === 0}
+                    ref={(input) => {
+                      if (input) input.indeterminate = pageSelection.indeterminate;
                     }}
+                    onChange={onPageToggle}
+
                     aria-label="Select all"
                   />
                 </th>
@@ -271,20 +246,20 @@ export function VirtualGrid<T = any>(props: VirtualGridProps<T>) {
             position: 'relative',
           }}
         >
-          {visibleItems.map((item) => (
-            <VirtualRow<T>
-              key={item.index}
-              item={item}
-              columns={columns}
-              mode={mode}
-              mapper={mapper}
-              isSelected={isRowSelected(item.row)}
-              isSelectable={!selectableRow || selectableRow(item.row)}
-              onToggle={() => onRowToggle(item.row)}
-              onCheckboxChange={(e) => handleCheckboxChange(item.row, e)}
-              onClick={() => handleRowClick(item.row)}
-            />
-          ))}
+          {visibleItems.map((item) => {
+            const selected = isRowSelected(item.row);
+            return (
+              <VirtualRow<T>
+                key={item.index}
+                item={item}
+                columns={columns}
+                mode={mode}
+                isSelected={selected}
+                isSelectable={selected || isEligible(item.row)}
+                onToggle={() => onRowToggle(item.row)}
+              />
+            );
+          })}
         </div>
       </div>
     </div>
@@ -296,24 +271,16 @@ function VirtualRowComponent<T>({
   item,
   columns,
   mode,
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  mapper,
   isSelected,
   isSelectable,
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   onToggle,
-  onCheckboxChange,
-  onClick,
 }: {
   item: VirtualItem<T>;
   columns: ColumnDef<T>[];
   mode: SelectMode;
-  mapper: ValueMapper<T>;
   isSelected: boolean;
   isSelectable: boolean;
   onToggle: () => void;
-  onCheckboxChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  onClick: () => void;
 }) {
   const { row, style } = item;
 
@@ -321,7 +288,7 @@ function VirtualRowComponent<T>({
     <div
       className={`lookup-select__virtual-row ${isSelected ? 'lookup-select__row--selected' : ''} ${!isSelectable ? 'lookup-select__row--disabled' : ''}`}
       style={style}
-      onClick={isSelectable ? onClick : undefined}
+      onClick={isSelectable ? onToggle : undefined}
     >
       <table className="lookup-select__table">
         <tbody>
@@ -333,7 +300,7 @@ function VirtualRowComponent<T>({
                   className="lookup-select__checkbox"
                   checked={isSelected}
                   disabled={!isSelectable}
-                  onChange={onCheckboxChange}
+                  onChange={onToggle}
                   onClick={(e) => e.stopPropagation()}
                 />
               </td>
@@ -346,7 +313,7 @@ function VirtualRowComponent<T>({
               >
                 {column.render
                   ? column.render(row, item.index)
-                  : String(row[column.key as keyof typeof row] || '')}
+                  : String(row[column.key as keyof T] ?? '')}
               </td>
             ))}
           </tr>

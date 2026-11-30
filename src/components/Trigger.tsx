@@ -35,7 +35,15 @@ export function Trigger<T>({
   onRemoveTag,
 }: TriggerProps<T>) {
   const selectedValue =
-    mode === 'single' ? selectedItems[0] || null : selectedItems;
+    mode === 'single' ? selectedItems[0] ?? null : selectedItems;
+
+  const handleTriggerKey = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.target !== event.currentTarget || event.ctrlKey || event.metaKey) return;
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      onToggle();
+    }
+  };
 
   // Use custom trigger if available
   if (renderTrigger) {
@@ -46,12 +54,7 @@ export function Trigger<T>({
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         onClick={onToggle}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            onToggle();
-          }
-        }}
+        onKeyDown={handleTriggerKey}
         className={className}
         style={style}
       >
@@ -70,12 +73,7 @@ export function Trigger<T>({
       className={`lookup-select__trigger ${className || ''}`}
       style={style}
       onClick={onToggle}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          onToggle();
-        }
-      }}
+      onKeyDown={handleTriggerKey}
     >
       <div className="lookup-select__trigger-content">
         {selectedItems.length === 0 ? (
@@ -87,7 +85,10 @@ export function Trigger<T>({
         ) : (
           <div className="lookup-select__tags">
             {selectedItems.slice(0, 3).map((item) => (
-              <span key={mapper.getId(item)} className="lookup-select__tag">
+              <span
+                key={JSON.stringify(mapper.getId(item))}
+                className="lookup-select__tag"
+              >
                 {mapper.getText(item)}
                 <button
                   type="button"

@@ -1,4 +1,5 @@
 import React from 'react';
+import { canSelectRow, getPageSelection } from '../internal/core';
 import { ColumnDef, ValueMapper, SelectMode } from '../internal/types';
 
 /**
@@ -10,7 +11,7 @@ interface GridProps<T> {
   columns: ColumnDef<T>[];
   mode: SelectMode;
   mapper: ValueMapper<T>;
-  selectedRows: T[];
+  onPageToggle: () => void;
   onRowToggle: (row: T) => void;
   onRowClick?: (row: T) => void;
   isRowSelected: (row: T) => boolean;
@@ -30,7 +31,7 @@ export function Grid<T>({
   columns,
   mode,
   mapper,
-  selectedRows,
+  onPageToggle,
   onRowToggle,
   onRowClick,
   isRowSelected,
@@ -135,50 +136,11 @@ export function Grid<T>({
     );
   }
 
-  const handleRowClick = (row: T, event: React.MouseEvent) => {
-    // Don't trigger row click when checkbox is clicked
-    if ((event.target as HTMLElement).closest('.lookup-select__checkbox')) {
-      return;
-    }
-
-    // Selectable check
-    if (selectableRow && !selectableRow(row)) {
-      return;
-    }
-
-    // Disabled row check
-    if (mapper.getDisabled?.(row)) {
-      return;
-    }
-
-    onRowClick?.(row);
-    onRowToggle(row);
-  };
-
-  const handleCheckboxChange = (
-    row: T,
-    event: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    event.stopPropagation();
-
-    // Selectable check
-    if (selectableRow && !selectableRow(row)) {
-      return;
-    }
-
-    // Disabled row check
-    if (mapper.getDisabled?.(row)) {
-      return;
-    }
-
-    onRowToggle(row);
-  };
-
-  const isRowDisabled = (row: T) => {
-    if (mapper.getDisabled?.(row)) return true;
-    if (selectableRow && !selectableRow(row)) return true;
-    return false;
-  };
+  const isEligible = (row: T) => canSelectRow(row, mapper, selectableRow);
+  const pageSelection = mode === 'multiple'
+    ? getPageSelection(data, (row) => mapper.getId(row), isEligible, isRowSelected)
+    : undefined;
+  const rowOccurrences = new Map<string | number, number>();
 
   return (
     <div className={`lookup-select__grid ${className || ''}`} style={style}>
@@ -192,42 +154,18 @@ export function Grid<T>({
         <thead className="lookup-select__table-head">
           <tr>
             {/* Checkbox column for multiple mode */}
-            {mode === 'multiple' && (
+            {pageSelection && (
               <th className="lookup-select__table-header lookup-select__table-header--checkbox">
                 <div className="lookup-select__checkbox">
                   <input
                     type="checkbox"
-                    checked={
-                      selectedRows.length > 0 &&
-                      selectedRows.length ===
-                        data.filter((row) => !isRowDisabled(row)).length
-                    }
+                    checked={pageSelection.checked}
+                    disabled={pageSelection.eligibleRows.length === 0}
                     ref={(input) => {
-                      if (input) {
-                        input.indeterminate =
-                          selectedRows.length > 0 &&
-                          selectedRows.length <
-                            data.filter((row) => !isRowDisabled(row)).length;
-                      }
+                      if (input) input.indeterminate = pageSelection.indeterminate;
                     }}
-                    onChange={(e) => {
-                      const selectableRows = data.filter(
-                        (row) => !isRowDisabled(row)
-                      );
-                      if (e.target.checked) {
-                        // Select all selectable rows
-                        selectableRows.forEach((row) => {
-                          if (!isRowSelected(row)) {
-                            onRowToggle(row);
-                          }
-                        });
-                      } else {
-                        // Deselect all
-                        selectedRows.forEach((row) => {
-                          onRowToggle(row);
-                        });
-                      }
-                    }}
+                    onChange={onPageToggle}
+
                     aria-label="Select all"
                   />
                 </div>
@@ -266,22 +204,27 @@ export function Grid<T>({
         <tbody className="lookup-select__table-body">
           {data.map((row, rowIndex) => {
             const rowId = mapper.getId(row);
+            const occurrence = rowOccurrences.get(rowId) ?? 0;
+            rowOccurrences.set(rowId, occurrence + 1);
             const selected = isRowSelected(row);
-            const disabled = isRowDisabled(row);
+            const disabled = !selected && !isEligible(row);
 
             return (
               <tr
-                key={rowId}
+                key={`${typeof rowId}:${rowId}:${occurrence}`}
                 className={`
                   lookup-select__table-row
                   ${selected ? 'lookup-select__table-row--selected' : ''}
                   ${disabled ? 'lookup-select__table-row--disabled' : ''}
                 `}
-                onClick={(e) => !disabled && handleRowClick(row, e)}
+                onClick={disabled ? undefined : () => {
+                  onRowClick?.(row);
+                  onRowToggle(row);
+                }}
                 role={disabled ? undefined : 'button'}
                 tabIndex={disabled ? undefined : 0}
                 onKeyDown={(e) => {
-                  if (disabled) return;
+                  if (disabled || e.target !== e.currentTarget || e.ctrlKey || e.metaKey) return;
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
                     onRowToggle(row);
@@ -294,11 +237,11 @@ export function Grid<T>({
                 {/* Checkbox cell for multiple mode */}
                 {mode === 'multiple' && (
                   <td className="lookup-select__table-cell lookup-select__table-cell--checkbox">
-                    <div className="lookup-select__checkbox">
+                    <div className="lookup-select__checkbox" onClick={(e) => e.stopPropagation()}>
                       <input
                         type="checkbox"
                         checked={selected}
-                        onChange={(e) => handleCheckboxChange(row, e)}
+                        onChange={() => onRowToggle(row)}
                         disabled={disabled}
                         aria-label={`Select ${mapper.getText(row)}`}
                       />

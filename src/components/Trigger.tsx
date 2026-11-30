@@ -1,6 +1,6 @@
 import React from 'react';
 import { isNestedControl } from '../hooks/useAccessibility';
-import { LookupSelectProps } from '../internal/types';
+import type { SelectMode, ValueMapper } from '../internal/types';
 import { useCommitEffect } from '../internal/state';
 
 /**
@@ -11,10 +11,13 @@ interface TriggerProps<T> {
   isOpen: boolean;
   onToggle: () => void;
   selectedItems: T[];
+  selectedCount?: number;
+  pendingSelectionLabel?: string;
+  removeDisabledReason?: string;
   placeholder?: string;
   icon?: React.ReactNode;
-  mapper: LookupSelectProps<T>['mapper'];
-  mode: LookupSelectProps<T>['mode'];
+  mapper: ValueMapper<T>;
+  mode?: SelectMode;
   className?: string;
   style?: React.CSSProperties;
   renderTrigger?: (selected: T | T[] | null) => React.ReactNode;
@@ -23,6 +26,9 @@ interface TriggerProps<T> {
   triggerRef?: (node: HTMLElement | null) => void;
   dialogId?: string;
   clearLabel?: string;
+  tagClassName?: string;
+  tagStyle?: React.CSSProperties;
+  removeTagLabel?: (text: string) => string;
 }
 
 const customButtonSelector = 'button:not([data-lookup-select-fallback])';
@@ -138,6 +144,9 @@ export function Trigger<T>({
   isOpen,
   onToggle,
   selectedItems,
+  selectedCount = selectedItems.length,
+  pendingSelectionLabel,
+  removeDisabledReason,
   placeholder = 'Please select',
   icon,
   mapper,
@@ -150,26 +159,33 @@ export function Trigger<T>({
   triggerRef,
   dialogId,
   clearLabel = 'Clear selection',
+  tagClassName,
+  tagStyle,
+  removeTagLabel = (text) => `Remove ${text}`,
 }: TriggerProps<T>) {
   const selectedValue =
     mode === 'single' ? selectedItems[0] ?? null : selectedItems;
 
-  const label = selectedItems.length > 0 ? selectedItems.map((item) => mapper.getText(item)).join(', ') : placeholder;
+  const label = [...selectedItems.map((item) => mapper.getText(item)), pendingSelectionLabel]
+    .filter(Boolean).join(', ') || placeholder;
 
   // Use custom trigger if available
   if (renderTrigger) {
     return (
-      <CustomTrigger
-        isOpen={isOpen}
-        onToggle={onToggle}
-        className={className}
-        style={style}
-        triggerRef={triggerRef}
-        dialogId={dialogId}
-        label={label}
-      >
-        {renderTrigger(selectedValue)}
-      </CustomTrigger>
+      <>
+        <CustomTrigger
+          isOpen={isOpen}
+          onToggle={onToggle}
+          className={className}
+          style={style}
+          triggerRef={triggerRef}
+          dialogId={dialogId}
+          label={label}
+        >
+          {renderTrigger(selectedValue)}
+        </CustomTrigger>
+        {pendingSelectionLabel && <span>{pendingSelectionLabel}</span>}
+      </>
     );
   }
 
@@ -192,7 +208,7 @@ export function Trigger<T>({
       />
       <div className="lookup-select__trigger-content">
         {selectedItems.length === 0 ? (
-          <span className="lookup-select__placeholder">{placeholder}</span>
+          <span className="lookup-select__placeholder">{pendingSelectionLabel ?? placeholder}</span>
         ) : mode === 'single' ? (
           <span className="lookup-select__selected-text">
             {mapper.getText(selectedItems[0])}
@@ -202,34 +218,38 @@ export function Trigger<T>({
             {selectedItems.slice(0, 3).map((item) => (
               <span
                 key={JSON.stringify(mapper.getId(item))}
-                className="lookup-select__tag"
+                className={`lookup-select__tag ${tagClassName ?? ''}`}
+                style={tagStyle}
               >
                 {mapper.getText(item)}
                 <button
                   type="button"
                   className="lookup-select__tag-remove"
+                  disabled={Boolean(removeDisabledReason)}
+                  title={removeDisabledReason}
                   onClick={(e) => {
                     e.stopPropagation();
                     onRemoveTag?.(item);
                   }}
-                  aria-label={`Remove ${mapper.getText(item)}`}
+                  aria-label={removeTagLabel(mapper.getText(item))}
                 >
                   ×
                 </button>
               </span>
             ))}
             {selectedItems.length > 3 && (
-              <span className="lookup-select__tag lookup-select__tag--more">
+              <span className={`lookup-select__tag lookup-select__tag--more ${tagClassName ?? ''}`} style={tagStyle}>
                 +{selectedItems.length - 3} more
               </span>
             )}
+            {pendingSelectionLabel && <span>{pendingSelectionLabel}</span>}
           </div>
         )}
       </div>
 
       <div className="lookup-select__trigger-actions">
         {/* Clear button - only show if there are selections */}
-        {selectedItems.length > 0 && onClear && (
+        {selectedCount > 0 && onClear && (
           <button
             type="button"
             className="lookup-select__clear-button"

@@ -3,6 +3,7 @@ import { canSelectRow, getPageSelection } from '../internal/core';
 import { getRowKeys, isNestedControl, useRowNavigation } from '../hooks/useAccessibility';
 import { useCommitEffect } from '../internal/state';
 import type { QueryState, VirtualizationConfig } from '../internal/types';
+import { Grid } from './Grid';
 import type { GridProps } from './Grid';
 
 interface VirtualGridProps<T> extends GridProps<T> {
@@ -23,10 +24,13 @@ export function VirtualGrid<T>(props: VirtualGridProps<T>) {
     selectableRow,
     loading,
     error,
-    onRetry,
-    emptyText,
     className,
     style,
+    rowClassName,
+    rowStyle,
+    cellClassName,
+    cellStyle,
+    gridLabel = 'Record list',
     currentSort,
     onSort,
     virtualization,
@@ -69,10 +73,22 @@ export function VirtualGrid<T>(props: VirtualGridProps<T>) {
     };
   }, [populated, virtualization.containerHeight, useThemeRowHeight]);
 
+  const previousView = React.useRef(viewKey);
   useCommitEffect(() => {
     const container = containerRef.current;
-    if (container) container.scrollTop = 0;
-    setScrollTop(0);
+    const previous = previousView.current;
+    previousView.current = viewKey;
+    if (!container) {
+      setScrollTop(0);
+      return;
+    }
+    const sortChanged = previous?.sortBy !== viewKey?.sortBy || previous?.sortDir !== viewKey?.sortDir;
+    const focusedRow = container.ownerDocument.activeElement?.closest('[data-lookup-row]');
+    const target = sortChanged && focusedRow && container.contains(focusedRow)
+      ? Number(focusedRow.getAttribute('data-lookup-row')) * rowHeight
+      : 0;
+    container.scrollTop = target;
+    setScrollTop(container.scrollTop);
   }, [viewKey, populated]);
 
   const clampedTop = Math.min(scrollTop, Math.max(0, totalHeight - viewportHeight));
@@ -103,46 +119,18 @@ export function VirtualGrid<T>(props: VirtualGridProps<T>) {
   }
 
 
-  // Loading state
-  if (loading) {
-    return (
-      <div className="lookup-select__grid-state">
-        <div className="lookup-select__loading">
-          <p>Loading...</p>
-        </div>
-      </div>
-    );
-  }
+  if (!populated) return <Grid {...props} />;
 
-  // Error state
-  if (error) {
-    return (
-      <div className="lookup-select__grid-state">
-        <div className="lookup-select__error">
-          <p>Error: {error}</p>
-          {onRetry && (
-            <button
-              type="button"
-              className="lookup-select__button lookup-select__button--secondary"
-              onClick={onRetry}
-            >
-              Retry
-            </button>
-          )}
-        </div>
-      </div>
-    );
-  }
-
-  // Empty state
-  if (data.length === 0) {
-    return (
-      <div className="lookup-select__grid-state">
-        <div className="lookup-select__empty">
-          <p>{emptyText}</p>
-        </div>
-      </div>
-    );
+  const visualRowStyle = { ...rowStyle };
+  // Keep offset and height calculations authoritative, including CSS logical aliases.
+  for (const property of [
+    'position', 'inset', 'insetBlock', 'insetBlockStart', 'insetBlockEnd',
+    'insetInline', 'insetInlineStart', 'insetInlineEnd', 'top', 'bottom', 'left', 'right',
+    'height', 'minHeight', 'maxHeight', 'blockSize', 'minBlockSize', 'maxBlockSize',
+    'margin', 'marginTop', 'marginBottom', 'marginBlock', 'marginBlockStart', 'marginBlockEnd',
+    'boxSizing',
+  ] as const) {
+    delete visualRowStyle[property];
   }
 
   const handleSort = (columnKey: string) => {
@@ -169,7 +157,7 @@ export function VirtualGrid<T>(props: VirtualGridProps<T>) {
   return (
     <div
       {...navigation.gridProps}
-      role="grid" aria-label="Record list" aria-rowcount={data.length + 1}
+      role="grid" aria-label={gridLabel} aria-rowcount={data.length + 1}
       aria-multiselectable={mode === 'multiple'}
       className={`lookup-select__virtual-grid ${className || ''}`}
       style={style}
@@ -244,8 +232,18 @@ export function VirtualGrid<T>(props: VirtualGridProps<T>) {
             return (
               <div
                 key={keys[index]}
-                className={`lookup-select__virtual-row ${selected ? 'lookup-select__row--selected lookup-select__virtual-row--selected' : ''} ${disabled ? 'lookup-select__row--disabled lookup-select__virtual-row--disabled' : ''}`}
-                style={{ top: index * rowHeight, height: rowHeight }}
+                className={`lookup-select__virtual-row ${selected ? 'lookup-select__row--selected lookup-select__virtual-row--selected' : ''} ${disabled ? 'lookup-select__row--disabled lookup-select__virtual-row--disabled' : ''} ${rowClassName ?? ''}`}
+                style={{
+                  ...visualRowStyle,
+                  position: 'absolute',
+                  top: index * rowHeight,
+                  left: 0,
+                  right: 0,
+                  height: rowHeight,
+                  minHeight: rowHeight,
+                  maxHeight: rowHeight,
+                  boxSizing: 'border-box',
+                }}
                 role="row"
                 aria-rowindex={index + 2}
                 aria-selected={selected}
@@ -259,7 +257,7 @@ export function VirtualGrid<T>(props: VirtualGridProps<T>) {
                   <tbody role="presentation">
                     <tr role="presentation">
                       {mode === 'multiple' && (
-                        <td role="gridcell" className="lookup-select__cell lookup-select__cell--checkbox">
+                        <td role="gridcell" className={`lookup-select__cell lookup-select__cell--checkbox ${cellClassName ?? ''}`} style={cellStyle}>
                           <input
                             type="checkbox"
                             className="lookup-select__checkbox"
@@ -275,8 +273,8 @@ export function VirtualGrid<T>(props: VirtualGridProps<T>) {
                         <td
                           key={String(column.key)}
                           role="gridcell"
-                          className="lookup-select__cell"
-                          style={{ width: column.width }}
+                          className={`lookup-select__cell ${cellClassName ?? ''}`}
+                          style={{ width: column.width, ...cellStyle }}
                         >
                           {column.render
                             ? column.render(row, index)

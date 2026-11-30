@@ -1,9 +1,38 @@
-import {
-  LookupSelectProps,
+import type {
+  IdText,
+  ColumnDef,
   QueryState,
+  ReturnMap,
+  ReturnShape,
+  RowId,
+  SelectionOutput,
   SelectMode,
   ValueMapper,
 } from './types';
+
+type SortValue = string | number | boolean;
+
+function sortValue(value: unknown): SortValue | undefined {
+  if (typeof value === 'string' || typeof value === 'boolean') return value;
+  if (typeof value === 'number' && !Number.isNaN(value)) return value;
+}
+
+export function sortRows<T>(rows: T[], column: ColumnDef<T>, direction: 'asc' | 'desc'): T[] {
+  return rows.map((row) => ({ row, value: sortValue(row[column.key as keyof T]) }))
+    .sort(({ value: left }, { value: right }) => {
+      if (left === right) return 0;
+      if (left === undefined) return 1;
+      if (right === undefined) return -1;
+      // Order mixed primitive types deterministically and keep missing values last.
+      let order: number;
+      if (typeof left === 'number' && typeof right === 'number') order = left < right ? -1 : 1;
+      else if (typeof left === 'string' && typeof right === 'string') order = left < right ? -1 : 1;
+      else if (typeof left === 'boolean' && typeof right === 'boolean') order = left ? 1 : -1;
+      else order = typeof left < typeof right ? -1 : 1;
+      return direction === 'desc' ? -order : order;
+    })
+    .map(({ row }) => row);
+}
 
 /**
  * Headless core logic - selection state, query state, mapping and return value generation
@@ -13,8 +42,10 @@ import {
  * Selection state - Set<rowId> + Map<rowId, row> for fast access
  */
 export interface SelectionState<T> {
-  selectedIds: Set<string | number>;
-  selectedRows: Map<string | number, T>;
+  selectedIds: Set<RowId>;
+  selectedRows: Map<RowId, T>;
+  /** Supplied id-text payloads, retained independently of domain rows. */
+  selectedText?: Map<RowId, string>;
 }
 
 /**
@@ -27,10 +58,33 @@ export function createSelectionState<T>(): SelectionState<T> {
   };
 }
 
-export function readRowId<T>(row: T, mapper: ValueMapper<T>): string | number | undefined {
+export function getSelectionRows<T>(state: SelectionState<T>): T[] {
+  const rows: T[] = [];
+  for (const id of state.selectedIds) {
+    const row = state.selectedRows.get(id);
+    if (row !== undefined) rows.push(row);
+  }
+  return rows;
+}
+
+export function getPendingIds<T>(state: SelectionState<T>): RowId[] {
+  return Array.from(state.selectedIds).filter((id) => !state.selectedRows.has(id));
+}
+
+export function canMapSelection<T>(state: SelectionState<T>, shape: ReturnShape | undefined): boolean {
+  return getPendingIds(state).every((id) =>
+    (shape === undefined || shape === 'id-text') && state.selectedText?.has(id)
+  );
+}
+
+export function isRowId(value: unknown): value is RowId {
+  return typeof value === 'string' || typeof value === 'number';
+}
+
+export function readRowId<T>(row: T, mapper: ValueMapper<T>): RowId | undefined {
   try {
     const id = mapper.getId(row);
-    return typeof id === 'string' || typeof id === 'number' ? id : undefined;
+    return isRowId(id) ? id : undefined;
   } catch {
     return undefined;
   }
@@ -81,11 +135,15 @@ export class SelectionManager<T> {
   }
 
   // Restore authoritative rows, including selections that are now disabled.
-  replaceRows(rows: T[]): SelectionState<T> {
+  replaceRows(rows: T[], onInvalidId?: () => never): SelectionState<T> {
     const next = createSelectionState<T>();
     for (const row of rows) {
       const id = readRowId(row, this.mapper);
-      if (id === undefined || next.selectedIds.has(id)) continue;
+      if (id === undefined) {
+        onInvalidId?.();
+        continue;
+      }
+      if (next.selectedIds.has(id)) continue;
       next.selectedIds.add(id);
       next.selectedRows.set(id, row);
       if (this.mode === 'single') break;
@@ -105,6 +163,7 @@ export class SelectionManager<T> {
         next = {
           selectedIds: new Set(this.state.selectedIds),
           selectedRows: new Map(this.state.selectedRows),
+          ...(this.state.selectedText && { selectedText: new Map(this.state.selectedText) }),
         };
       }
 
@@ -112,6 +171,7 @@ export class SelectionManager<T> {
         if (this.mode === 'single') {
           next.selectedIds.clear();
           next.selectedRows.clear();
+          next.selectedText?.clear();
         }
         next.selectedIds.add(id);
         next.selectedRows.set(id, row);
@@ -119,6 +179,7 @@ export class SelectionManager<T> {
       } else {
         next.selectedIds.delete(id);
         next.selectedRows.delete(id);
+        next.selectedText?.delete(id);
       }
     }
 
@@ -130,11 +191,24 @@ export class SelectionManager<T> {
     return this.setRowsSelected([row], !this.isRowSelected(row));
   }
 
+  clearPending(): SelectionState<T> {
+    const pending = getPendingIds(this.state);
+    if (pending.length === 0) return this.state;
+    const selectedIds = new Set(this.state.selectedIds);
+    const selectedText = this.state.selectedText && new Map(this.state.selectedText);
+    for (const id of pending) {
+      selectedIds.delete(id);
+      selectedText?.delete(id);
+    }
+    this.state = { ...this.state, selectedIds, selectedText };
+    return this.state;
+  }
+
   /**
    * Return selected rows as array
    */
   getSelectedRows(): T[] {
-    return Array.from(this.state.selectedRows.values());
+    return getSelectionRows(this.state);
   }
 
   /**
@@ -227,12 +301,37 @@ export class QueryManager {
 /**
  * Return value generation - project.md Section 4 logic
  */
-export function mapReturnValue<T>(
-  selectedRows: T[],
-  props: Pick<
-    LookupSelectProps<T>,
-    'returnShape' | 'returnMap' | 'mapper' | 'mode'
-  >
+type ReturnOptions<T, M extends SelectMode, S extends ReturnShape, R> = {
+  mode?: M;
+  returnShape?: S;
+  returnMap?: ReturnMap<T, R>;
+  mapper: ValueMapper<T>;
+};
+
+export function mapSelection<T, R>(
+  state: SelectionState<T>,
+  props: ReturnOptions<T, SelectMode, ReturnShape, R>
+): SelectionOutput<T, SelectMode, ReturnShape, R> {
+  if (!getPendingIds(state).length) return mapReturnValue(getSelectionRows(state), props);
+  if (!canMapSelection(state, props.returnShape)) {
+    throw new Error('Selection cannot be mapped until the pending records are hydrated.');
+  }
+  const { mapper, mode = 'single' } = props;
+  const pairs: IdText[] = [];
+  for (const id of state.selectedIds) {
+    const row = state.selectedRows.get(id);
+    const suppliedText = state.selectedText?.get(id);
+    if (row !== undefined) pairs.push({ id, text: mapper.getText(row) });
+    else if (suppliedText !== undefined) pairs.push({ id, text: suppliedText });
+  }
+  return mode === 'single' ? pairs[0] ?? null : pairs;
+}
+
+export function mapReturnValue<
+  T, M extends SelectMode = 'single', S extends ReturnShape = 'id-text', R = unknown,
+>(selectedRows: T[], props: ReturnOptions<T, M, S, R>): SelectionOutput<T, M, S, R>;
+export function mapReturnValue<T, R>(
+  selectedRows: T[], props: ReturnOptions<T, SelectMode, ReturnShape, R>
 ) {
   const { returnShape = 'id-text', returnMap, mapper, mode = 'single' } = props;
 
@@ -240,7 +339,7 @@ export function mapReturnValue<T>(
     return mode === 'single' ? null : [];
   }
 
-  let mappedValues;
+  let mappedValues: T[] | IdText[] | R[];
 
   switch (returnShape) {
     case 'id-text':

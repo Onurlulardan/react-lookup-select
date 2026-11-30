@@ -28,6 +28,14 @@ export interface GridProps<T> {
   selectAllLabel?: string;
   selectRowLabel?: (text: string) => string;
   sortColumnLabel?: (title: string) => string;
+  loadingText?: string;
+  errorPrefix?: string;
+  retryText?: string;
+  gridLabel?: string;
+  rowClassName?: string;
+  rowStyle?: React.CSSProperties;
+  cellClassName?: string;
+  cellStyle?: React.CSSProperties;
 }
 
 export function Grid<T>({
@@ -51,6 +59,14 @@ export function Grid<T>({
   selectAllLabel = 'Select all',
   selectRowLabel = (text) => `Select ${text}`,
   sortColumnLabel = (title) => `Sort by ${title}`,
+  loadingText = 'Loading...',
+  errorPrefix = 'Error:',
+  retryText = 'Retry',
+  gridLabel = 'Record list',
+  rowClassName,
+  rowStyle,
+  cellClassName,
+  cellStyle,
 }: GridProps<T>) {
   const isEligible = (row: T) => canSelectRow(row, mapper, selectableRow);
   const keys = getRowKeys(data, (row) => mapper.getId(row));
@@ -84,6 +100,7 @@ export function Grid<T>({
   if (loading) {
     return (
       <div className={`lookup-select__grid ${className || ''}`} style={style}>
+        <span className="lookup-select__sr-only">{loadingText}</span>
         <table className="lookup-select__table" aria-hidden="true">
           <thead>
             <tr>
@@ -119,16 +136,16 @@ export function Grid<T>({
   // Error state with retry
   if (error) {
     return (
-      <div className="lookup-select__grid-state">
+      <div className={`lookup-select__grid-state ${className ?? ''}`} style={style}>
         <div className="lookup-select__error">
-          <p>Error: {error}</p>
+          <p>{errorPrefix} {error}</p>
           {onRetry && (
             <button
               type="button"
               className="lookup-select__button lookup-select__button--secondary"
               onClick={onRetry}
             >
-              Retry
+              {retryText}
             </button>
           )}
         </div>
@@ -139,7 +156,7 @@ export function Grid<T>({
   // Empty state
   if (data.length === 0) {
     return (
-      <div className="lookup-select__grid-state">
+      <div className={`lookup-select__grid-state ${className ?? ''}`} style={style}>
         <div className="lookup-select__empty">
           <p>{emptyText}</p>
         </div>
@@ -157,7 +174,7 @@ export function Grid<T>({
         {...navigation.gridProps}
         className="lookup-select__table"
         role="grid"
-        aria-label="Record list"
+        aria-label={gridLabel}
         aria-rowcount={data.length + 1}
         aria-multiselectable={mode === 'multiple'}
       >
@@ -227,10 +244,12 @@ export function Grid<T>({
                 {...navigation.rowProps(rowIndex, onRowToggle)}
                 aria-selected={selected}
                 aria-disabled={disabled || undefined}
+                style={rowStyle}
                 className={`
                   lookup-select__table-row
                   ${selected ? 'lookup-select__table-row--selected' : ''}
                   ${disabled ? 'lookup-select__table-row--disabled' : ''}
+                  ${rowClassName ?? ''}
                 `}
                 onClick={disabled ? undefined : (event) => {
                   if (isNestedControl(event)) return;
@@ -240,7 +259,7 @@ export function Grid<T>({
               >
                 {/* Checkbox cell for multiple mode */}
                 {mode === 'multiple' && (
-                  <td role="gridcell" className="lookup-select__table-cell lookup-select__table-cell--checkbox">
+                  <td role="gridcell" className={`lookup-select__table-cell lookup-select__table-cell--checkbox ${cellClassName ?? ''}`} style={cellStyle}>
                     <div className="lookup-select__checkbox" onClick={(e) => e.stopPropagation()}>
                       <input
                         type="checkbox"
@@ -262,12 +281,11 @@ export function Grid<T>({
                   if (column.render) {
                     cellContent = column.render(row, rowIndex);
                   } else {
-                    const value = row[column.key as keyof T];
-                    cellContent = value?.toString() || '';
+                    cellContent = String(row[column.key as keyof T] ?? '');
                   }
 
                   return (
-                    <td key={cellKey} role="gridcell" className="lookup-select__table-cell">
+                    <td key={cellKey} role="gridcell" className={`lookup-select__table-cell ${cellClassName ?? ''}`} style={{ width: column.width, ...cellStyle }}>
                       {cellContent}
                     </td>
                   );

@@ -8,6 +8,11 @@ export type {
 
   // Core Types
   SelectMode,
+  RowId,
+  IdText,
+  SelectionOutput,
+  SelectionInputProps,
+  ValueFormat,
   ColumnDef,
   QueryState,
   DataSourceResult,
@@ -15,12 +20,16 @@ export type {
   ValueMapper,
   ReturnShape,
   ReturnMap,
+  VirtualizationConfig,
 
   // Theming and Customization
   i18nStrings,
   ClassNames,
   Styles,
+  PartStyle,
   ThemeTokens,
+  Theme,
+  Size,
 
   // Render Props Interfaces
   ModalRenderProps,

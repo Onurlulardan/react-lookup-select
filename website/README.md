@@ -16,3 +16,19 @@ The site consumes the checked-out package via `file:..` and its public exports. 
 Vercel: use repository root, the root `vercel.json` and Node 22. Static output is `website/dist`. No server adapter or credentials are necessary.
 
 Docs are in `src/content/docs/docs` so that Starlight routes live under `/docs/`. The interactive examples import the public library API; the playground uses an in-memory mock endpoint.
+
+## Browser checks
+
+After building the website, run:
+
+```sh
+cd website
+npx playwright install chromium
+npm run test:e2e
+```
+
+The Playwright suite runs against the built Astro site, not the development server. CI uploads desktop/mobile screenshots and failure traces. Library unit tests remain in the root Vitest suite.
+
+## Migration notes
+
+The former Storybook scenarios are consolidated rather than reproduced as a second story catalog: selection modes and output formats are in the selection guides, preselected and hydrated values and renderer variants are in Live examples, network latency and failure cases and 1K–25K record sizes are configurable in Playground, and theming and virtualization each have their own guide. Existing standalone examples under the repository's `examples/` directory remain available.

@@ -6,10 +6,17 @@ description: "Explore controlled values, custom cells, native dialog replacement
 import Demo from '../../../components/demos/Picker';
 import HydrationDemo from '../../../components/demos/HydrationDemo';
 import RendererDemo from '../../../components/demos/RendererDemo';
+import PreselectedDemo from '../../../components/demos/PreselectedDemo';
 
 ## Single selection returning a row
 
 <Demo client:visible preset={{ mode: 'single', shape: 'row' }} />
+
+## Initial uncontrolled values
+
+<PreselectedDemo client:visible />
+
+Initial values come from domain rows. Changes are committed when Apply is pressed. The second picker also demonstrates localized labels.
 
 ## Controlled value and pending hydration
 

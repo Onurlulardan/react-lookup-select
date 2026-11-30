@@ -66,6 +66,8 @@ import { Dialog, DialogTitle, DialogContent } from '@mui/material';
 />
 ```
 
+See the [Ant Design Modal API](https://ant.design/components/modal/) and the [Material UI Dialog API](https://mui.com/material-ui/api/dialog/) for library-specific props.
+
 These recipes target the dialog APIs, not third-party grid selection models. They are integration snippets rather than bundled dependencies; verify the exact installed UI-library version and keyboard behavior in your application. The [live examples](/docs/examples/) include a fully working native-dialog integration with no additional UI dependency.
 
 ## Troubleshooting

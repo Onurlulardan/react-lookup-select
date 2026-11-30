@@ -47,3 +47,7 @@ website/.vercel/
 yarn.lock
 pnpm-lock.yaml
 
+
+# Browser test output
+website/test-results/
+website/playwright-report/

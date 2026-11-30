@@ -7,7 +7,7 @@ export function makeRecords(count: number): RecordRow[] {
   return Array.from({ length: count }, (_, i) => ({
     id: i + 1, code: 'P-' + String(i + 1).padStart(4, '0'),
     name: names[i % names.length] + (i >= names.length ? ' ' + (Math.floor(i / names.length) + 1) : ''),
-    warehouse: warehouses[i % warehouses.length], stock: (i * 17 + 7) % 96,
+    warehouse: warehouses[i % warehouses.length], stock: i % 8 === 2 ? 0 : (i * 17 + 7) % 96,
   }));
 }
 export const records = makeRecords(8);

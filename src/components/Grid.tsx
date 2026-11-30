@@ -281,12 +281,11 @@ export function Grid<T>({
                   if (column.render) {
                     cellContent = column.render(row, rowIndex);
                   } else {
-                    const value = row[column.key as keyof T];
-                    cellContent = value?.toString() || '';
+                    cellContent = String(row[column.key as keyof T] ?? '');
                   }
 
                   return (
-                    <td key={cellKey} role="gridcell" className={`lookup-select__table-cell ${cellClassName ?? ''}`} style={cellStyle}>
+                    <td key={cellKey} role="gridcell" className={`lookup-select__table-cell ${cellClassName ?? ''}`} style={{ width: column.width, ...cellStyle }}>
                       {cellContent}
                     </td>
                   );

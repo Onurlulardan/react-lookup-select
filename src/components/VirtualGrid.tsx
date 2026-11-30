@@ -73,10 +73,22 @@ export function VirtualGrid<T>(props: VirtualGridProps<T>) {
     };
   }, [populated, virtualization.containerHeight, useThemeRowHeight]);
 
+  const previousView = React.useRef(viewKey);
   useCommitEffect(() => {
     const container = containerRef.current;
-    if (container) container.scrollTop = 0;
-    setScrollTop(0);
+    const previous = previousView.current;
+    previousView.current = viewKey;
+    if (!container) {
+      setScrollTop(0);
+      return;
+    }
+    const sortChanged = previous?.sortBy !== viewKey?.sortBy || previous?.sortDir !== viewKey?.sortDir;
+    const focusedRow = container.ownerDocument.activeElement?.closest('[data-lookup-row]');
+    const target = sortChanged && focusedRow && container.contains(focusedRow)
+      ? Number(focusedRow.getAttribute('data-lookup-row')) * rowHeight
+      : 0;
+    container.scrollTop = target;
+    setScrollTop(container.scrollTop);
   }, [viewKey, populated]);
 
   const clampedTop = Math.min(scrollTop, Math.max(0, totalHeight - viewportHeight));
@@ -108,6 +120,18 @@ export function VirtualGrid<T>(props: VirtualGridProps<T>) {
 
 
   if (!populated) return <Grid {...props} />;
+
+  const visualRowStyle = { ...rowStyle };
+  // Keep offset and height calculations authoritative, including CSS logical aliases.
+  for (const property of [
+    'position', 'inset', 'insetBlock', 'insetBlockStart', 'insetBlockEnd',
+    'insetInline', 'insetInlineStart', 'insetInlineEnd', 'top', 'bottom', 'left', 'right',
+    'height', 'minHeight', 'maxHeight', 'blockSize', 'minBlockSize', 'maxBlockSize',
+    'margin', 'marginTop', 'marginBottom', 'marginBlock', 'marginBlockStart', 'marginBlockEnd',
+    'boxSizing',
+  ] as const) {
+    delete visualRowStyle[property];
+  }
 
   const handleSort = (columnKey: string) => {
     if (onSort) {
@@ -208,17 +232,17 @@ export function VirtualGrid<T>(props: VirtualGridProps<T>) {
             return (
               <div
                 key={keys[index]}
-                className={`lookup-select__virtual-row ${selected ? 'lookup-select__row--selected lookup-select__virtual-row--selected' : ''} ${disabled ? 'lookup-select__row--disabled lookup-select__virtual-row--disabled' : ''}`}
+                className={`lookup-select__virtual-row ${selected ? 'lookup-select__row--selected lookup-select__virtual-row--selected' : ''} ${disabled ? 'lookup-select__row--disabled lookup-select__virtual-row--disabled' : ''} ${rowClassName ?? ''}`}
                 style={{
-                  ...rowStyle,
+                  ...visualRowStyle,
                   position: 'absolute',
-                  inset: 'auto',
                   top: index * rowHeight,
                   left: 0,
                   right: 0,
                   height: rowHeight,
                   minHeight: rowHeight,
                   maxHeight: rowHeight,
+                  boxSizing: 'border-box',
                 }}
                 role="row"
                 aria-rowindex={index + 2}

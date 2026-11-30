@@ -1,6 +1,6 @@
 import React from 'react';
 import { isNestedControl } from '../hooks/useAccessibility';
-import { LookupSelectProps } from '../internal/types';
+import type { SelectMode, ValueMapper } from '../internal/types';
 import { useCommitEffect } from '../internal/state';
 
 /**
@@ -13,8 +13,8 @@ interface TriggerProps<T> {
   selectedItems: T[];
   placeholder?: string;
   icon?: React.ReactNode;
-  mapper: LookupSelectProps<T>['mapper'];
-  mode: LookupSelectProps<T>['mode'];
+  mapper: ValueMapper<T>;
+  mode?: SelectMode;
   className?: string;
   style?: React.CSSProperties;
   renderTrigger?: (selected: T | T[] | null) => React.ReactNode;

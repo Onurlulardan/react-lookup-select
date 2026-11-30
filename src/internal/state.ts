@@ -21,7 +21,7 @@ function sameRows<T>(left: T[], right: T[]): boolean {
 
 function valueInputs<T>(value: T | readonly T[] | null | undefined): T[] {
   if (value == null) return [];
-  return isInputArray(value) ? Array.from(value) : [value];
+  return isInputArray<T>(value) ? Array.from(value) : [value];
 }
 
 function isInputArray<T>(value: T | readonly T[]): value is readonly T[] {
@@ -62,7 +62,6 @@ function hydrateIds<T>(
   }
   return { rows, pending };
 }
-
 
 export function useLookupSelectState<
   T, M extends SelectMode, S extends ReturnShape, R,

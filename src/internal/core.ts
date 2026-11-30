@@ -1,6 +1,9 @@
-import {
-  LookupSelectProps,
+import type {
+  IdText,
   QueryState,
+  ReturnMap,
+  ReturnShape,
+  SelectionOutput,
   SelectMode,
   ValueMapper,
 } from './types';
@@ -227,12 +230,18 @@ export class QueryManager {
 /**
  * Return value generation - project.md Section 4 logic
  */
-export function mapReturnValue<T>(
-  selectedRows: T[],
-  props: Pick<
-    LookupSelectProps<T>,
-    'returnShape' | 'returnMap' | 'mapper' | 'mode'
-  >
+type ReturnOptions<T, M extends SelectMode, S extends ReturnShape, R> = {
+  mode?: M;
+  returnShape?: S;
+  returnMap?: ReturnMap<T, R>;
+  mapper: ValueMapper<T>;
+};
+
+export function mapReturnValue<
+  T, M extends SelectMode = 'single', S extends ReturnShape = 'id-text', R = unknown,
+>(selectedRows: T[], props: ReturnOptions<T, M, S, R>): SelectionOutput<T, M, S, R>;
+export function mapReturnValue<T, R>(
+  selectedRows: T[], props: ReturnOptions<T, SelectMode, ReturnShape, R>
 ) {
   const { returnShape = 'id-text', returnMap, mapper, mode = 'single' } = props;
 
@@ -240,7 +249,7 @@ export function mapReturnValue<T>(
     return mode === 'single' ? null : [];
   }
 
-  let mappedValues;
+  let mappedValues: T[] | IdText[] | R[];
 
   switch (returnShape) {
     case 'id-text':

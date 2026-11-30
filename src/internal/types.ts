@@ -1,4 +1,7 @@
-import { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
+
+export type RowId = string | number;
+export type IdText = { id: RowId; text: string };
 
 /**
  * Selection mode: single or multiple
@@ -71,7 +74,7 @@ export type DataSourceFn<T> = (q: QueryState) => Promise<DataSourceResult<T>>;
  */
 export type ValueMapper<T> = {
   /** ID getter function */
-  getId: (row: T) => string | number;
+  getId: (row: T) => RowId;
   /** Text getter function - e.g: (r) => `${r.name} ${r.surname}` */
   getText: (row: T) => string;
   /** Optional: disable check */
@@ -103,10 +106,32 @@ export type ReturnShape = 'id-text' | 'row' | 'custom';
  * Custom return value mapping
  * @template T - Data type
  */
-export type ReturnMap<T> = {
+export type ReturnMap<T, R = unknown> = {
   /** Custom mapping function - e.g: (r) => ({ id: r.userId, label: `${r.name} ${r.surname}` }) */
-  map: (row: T) => any;
+  map: (row: T) => R;
 };
+
+type SelectionItem<T, S extends ReturnShape, R> =
+  S extends 'row' ? T : S extends 'custom' ? R : IdText;
+
+export type SelectionOutput<
+  T, M extends SelectMode = 'single', S extends ReturnShape = 'id-text', R = unknown,
+> = S extends ReturnShape
+  ? M extends 'multiple' ? SelectionItem<T, S, R>[] : SelectionItem<T, S, R> | null
+  : never;
+
+export type ValueFormat = 'rows' | 'ids' | 'id-text';
+
+type ValueInputs<V> = {
+  value?: V | readonly V[] | null;
+  defaultValue?: V | readonly V[] | null;
+};
+
+/** Applies to both value and defaultValue. The default input format is full domain rows. */
+export type SelectionInputProps<T> =
+  | ({ valueFormat?: 'rows' } & ValueInputs<T>)
+  | ({ valueFormat: 'ids' } & ValueInputs<RowId>)
+  | ({ valueFormat: 'id-text' } & ValueInputs<IdText>);
 
 /**
  * i18n text translations - Comprehensive multilingual support
@@ -158,6 +183,12 @@ export type i18nStrings = {
   searchResults?: (count: number) => string;
   /** Clear filters - "Clear filters" */
   clearFilters?: string;
+  retryText?: string;
+  loadErrorText?: string;
+  noSelectionText?: string;
+  searchLabel?: string;
+  gridLabel?: string;
+  removeTagLabel?: (rowText: string) => string;
 };
 
 /**
@@ -171,6 +202,11 @@ export type ModalRenderProps<T> = {
   onClose: () => void;
   /** Modal content */
   children: ReactNode;
+  /** Custom header, when supplied. Render once above children. */
+  header?: ReactNode;
+  className?: string;
+  style?: CSSProperties;
+  i18n?: i18nStrings;
   /** Modal title */
   title?: string;
   /** Loading state */
@@ -191,12 +227,12 @@ export type GridRenderProps<T> = {
   /** Column definitions */
   columns: ColumnDef<T>[];
   /** Selected row IDs */
-  selectedIds: (string | number)[];
-  /** Row selection callback */
+  selectedIds: RowId[];
+  /** Toggle a draft row. Additions honor eligibility; selected rows can always be removed. */
   onRowSelect: (row: T) => void;
-  /** Select all callback */
+  /** Toggle eligible IDs on the current page or filtered dataset. */
   onSelectAll?: () => void;
-  /** Clear all selections callback */
+  /** Clear the entire draft, including off-page selections. */
   onClearAll?: () => void;
   /** Loading state */
   loading?: boolean;
@@ -210,6 +246,13 @@ export type GridRenderProps<T> = {
   virtualization?: VirtualizationConfig;
   /** Row selectability checker */
   selectableRow?: (row: T) => boolean;
+  canToggleRow?: (row: T) => boolean;
+  onRetry?: () => void;
+  query?: QueryState;
+  totalCount?: number;
+  i18n?: i18nStrings;
+  classNames?: Pick<ClassNames, 'grid' | 'row' | 'cell'>;
+  styles?: Pick<Styles, 'grid' | 'row' | 'cell'>;
   /** Sort change callback */
   onSortChange?: (sortBy: string, sortDir: 'asc' | 'desc') => void;
   /** Current sort state */
@@ -219,6 +262,8 @@ export type GridRenderProps<T> = {
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 export type HeaderRenderProps<T> = {
+  query?: QueryState;
+  i18n?: i18nStrings;
   /** Current search value */
   searchValue: string;
   /** Search change callback */
@@ -239,6 +284,8 @@ export type HeaderRenderProps<T> = {
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 export type FooterRenderProps<T> = {
+  query?: QueryState;
+  i18n?: i18nStrings;
   /** Selected items count */
   selectedCount: number;
   /** Total items count */
@@ -274,9 +321,14 @@ export type SearchRenderProps = {
   loading?: boolean;
   /** Clear search callback */
   onClear?: () => void;
+  clearLabel?: string;
+  label?: string;
+  query?: QueryState;
 };
 
 export type PaginationRenderProps = {
+  query?: QueryState;
+  i18n?: i18nStrings;
   /** Current page (1-indexed) */
   currentPage: number;
   /** Total pages */
@@ -366,10 +418,8 @@ export type ThemeTokens = Partial<{
  * Main LookupSelect component props interface
  * @template T - Data type
  */
-export type LookupSelectProps<T> = {
+type LookupSelectBaseProps<T> = {
   // === Core Features ===
-  /** Selection mode - default: 'single' */
-  mode?: SelectMode;
   /** Client-side data array */
   data?: T[];
   /** Server-side data source function */
@@ -380,18 +430,8 @@ export type LookupSelectProps<T> = {
   mapper: ValueMapper<T>;
 
   // === Value Control (controlled/uncontrolled) ===
-  /** Controlled value */
-  value?: T | T[] | null;
-  /** Uncontrolled initial value */
-  defaultValue?: T | T[] | null;
-  /** Value change callback - according to return shape */
-  onChange?: (val: any) => void;
-
-  // === Return Shape ===
-  /** Return value format - 'id-text' (default) | 'row' | 'custom' */
-  returnShape?: ReturnShape;
-  /** Custom return mapping - only for 'custom' */
-  returnMap?: ReturnMap<T>;
+  /** Full rows supplied by the parent for IDs outside the local dataset or loaded page. */
+  hydrationRows?: readonly T[];
 
   // === Modal & Trigger ===
   /** Controlled modal state */
@@ -456,10 +496,22 @@ export type LookupSelectProps<T> = {
   // === Events ===
   /** Search/sort/page change callback */
   onQueryChange?: (q: QueryState) => void;
-  /** "Apply" button callback */
-  onConfirm?: (val: any) => void;
   /** Modal close callback */
   onCancel?: () => void;
   /** Modal internal selection change callback */
   onSelectionChange?: (rows: T[]) => void;
 };
+
+/** Omitted mode and returnShape default to single and id-text. */
+export type LookupSelectProps<
+  T, M extends SelectMode = 'single', S extends ReturnShape = 'id-text', R = unknown,
+> = LookupSelectBaseProps<T> & SelectionInputProps<T> & {
+  mode?: M;
+  returnShape?: S;
+  returnMap?: ReturnMap<T, R>;
+  onChange?: (value: SelectionOutput<NoInfer<T>, NoInfer<M>, NoInfer<S>, NoInfer<R>>) => void;
+  onConfirm?: (value: SelectionOutput<NoInfer<T>, NoInfer<M>, NoInfer<S>, NoInfer<R>>) => void;
+} & ('single' extends M ? unknown : { mode: M })
+  & ('custom' extends S
+    ? { returnShape: S; returnMap: ReturnMap<T, R> }
+    : { returnMap?: never } & ('id-text' extends S ? unknown : { returnShape: S }));

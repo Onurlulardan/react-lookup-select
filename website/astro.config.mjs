@@ -14,7 +14,8 @@ export default defineConfig({
       logo: { src: './src/assets/mark.svg', replacesTitle: false },
       social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/Onurlulardan/react-lookup-select' }],
       editLink: { baseUrl: 'https://github.com/Onurlulardan/react-lookup-select/edit/main/website/' },
-      customCss: ['./src/styles/docs.css'],
+      favicon: '/favicon.svg',
+      customCss: ['./src/styles/brand.css', './src/styles/docs.css'],
       sidebar: [
         { label: 'Overview', items: [{ label: 'Home', link: '/' }, { label: 'Playground', link: '/playground/' }, { label: 'Introduction', slug: 'docs' }, { label: 'Quick start', slug: 'docs/quick-start' }] },
         { label: 'Selection', items: ['docs/selection', 'docs/value-formats', 'docs/hydration'] },

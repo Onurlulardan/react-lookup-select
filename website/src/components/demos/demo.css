@@ -1,6 +1,6 @@
 .lookup-demo, .lookup-lab {
   --demo-text: #26332d; --demo-muted: #596760; --demo-border: #d8ded7; --demo-bg: #fff; --demo-soft: #f3f6f1;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--site-font, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   color: var(--demo-text); font-size: 14px; line-height: 1.5;
 }
 [data-theme='dark'] :is(.lookup-demo, .lookup-lab) {

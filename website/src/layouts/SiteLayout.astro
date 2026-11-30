@@ -1,4 +1,5 @@
 ---
+import '../styles/brand.css';
 import '../styles/site.css';
 const { title, description } = Astro.props as { title: string; description: string };
 const canonical = new URL(Astro.url.pathname, Astro.site);
@@ -27,7 +28,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
 <body class="site">
   <header class="site-header">
     <div class="shell">
-      <a href="/" class="wordmark"><img src="/favicon.svg" width="30" height="30" alt="" />react-lookup-select</a>
+      <a href="/" class="wordmark"><img src="/favicon.svg" width="40" height="40" alt="" /><span>react-lookup-select</span></a>
       <nav class="site-nav" aria-label="Main navigation">
         <a href="/docs/">Docs</a>
         <a href="/playground/">Playground</a>

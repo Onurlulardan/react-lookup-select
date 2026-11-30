@@ -27,51 +27,107 @@ export function createSelectionState<T>(): SelectionState<T> {
   };
 }
 
+export function readRowId<T>(row: T, mapper: ValueMapper<T>): string | number | undefined {
+  try {
+    const id = mapper.getId(row);
+    return typeof id === 'string' || typeof id === 'number' ? id : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function canSelectRow<T>(
+  row: T,
+  mapper: ValueMapper<T>,
+  selectableRow?: (row: T) => boolean
+): boolean {
+  return !mapper.getDisabled?.(row) && (selectableRow?.(row) ?? true);
+}
+
+export function getPageSelection<T>(
+  rows: T[],
+  getId: ValueMapper<T>['getId'],
+  isEligible: (row: T) => boolean,
+  isSelected: (row: T) => boolean
+) {
+  const seen = new Set<string | number>();
+  const eligibleRows = rows.filter((row) => {
+    const id = getId(row);
+    if (seen.has(id) || !isEligible(row)) return false;
+    seen.add(id);
+    return true;
+  });
+  const selectedCount = eligibleRows.filter(isSelected).length;
+  return {
+    eligibleRows,
+    checked: selectedCount > 0 && selectedCount === eligibleRows.length,
+    indeterminate: selectedCount > 0 && selectedCount < eligibleRows.length,
+  };
+}
+
 /**
  * Selection state update functions
  */
 export class SelectionManager<T> {
   private state: SelectionState<T>;
-  private mode: SelectMode;
-  private mapper: ValueMapper<T>;
 
   constructor(
-    mode: SelectMode,
-    mapper: ValueMapper<T>,
-    initialState?: SelectionState<T>
+    private readonly mode: SelectMode,
+    private readonly mapper: ValueMapper<T>,
+    initialState?: SelectionState<T>,
+    private readonly selectableRow?: (row: T) => boolean
   ) {
-    this.mode = mode;
-    this.mapper = mapper;
     this.state = initialState || createSelectionState<T>();
   }
 
-  /**
-   * Row selection/deselection
-   */
-  toggleRow(row: T): SelectionState<T> {
-    const id = this.mapper.getId(row);
-    const newState = {
-      selectedIds: new Set(this.state.selectedIds),
-      selectedRows: new Map(this.state.selectedRows),
-    };
+  // Restore authoritative rows, including selections that are now disabled.
+  replaceRows(rows: T[]): SelectionState<T> {
+    const next = createSelectionState<T>();
+    for (const row of rows) {
+      const id = readRowId(row, this.mapper);
+      if (id === undefined || next.selectedIds.has(id)) continue;
+      next.selectedIds.add(id);
+      next.selectedRows.set(id, row);
+      if (this.mode === 'single') break;
+    }
+    this.state = next;
+    return next;
+  }
 
-    if (this.state.selectedIds.has(id)) {
-      // Remove selection
-      newState.selectedIds.delete(id);
-      newState.selectedRows.delete(id);
-    } else {
-      // Select
-      if (this.mode === 'single') {
-        // Clear others in single mode
-        newState.selectedIds.clear();
-        newState.selectedRows.clear();
+  setRowsSelected(rows: T[], selected: boolean): SelectionState<T> {
+    let next = this.state;
+    for (const row of rows) {
+      const id = this.mapper.getId(row);
+      if (next.selectedIds.has(id) === selected) continue;
+      if (selected && !canSelectRow(row, this.mapper, this.selectableRow)) continue;
+
+      if (next === this.state) {
+        next = {
+          selectedIds: new Set(this.state.selectedIds),
+          selectedRows: new Map(this.state.selectedRows),
+        };
       }
-      newState.selectedIds.add(id);
-      newState.selectedRows.set(id, row);
+
+      if (selected) {
+        if (this.mode === 'single') {
+          next.selectedIds.clear();
+          next.selectedRows.clear();
+        }
+        next.selectedIds.add(id);
+        next.selectedRows.set(id, row);
+        if (this.mode === 'single') break;
+      } else {
+        next.selectedIds.delete(id);
+        next.selectedRows.delete(id);
+      }
     }
 
-    this.state = newState;
-    return newState;
+    this.state = next;
+    return next;
+  }
+
+  toggleRow(row: T): SelectionState<T> {
+    return this.setRowsSelected([row], !this.isRowSelected(row));
   }
 
   /**

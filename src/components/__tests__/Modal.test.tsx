@@ -147,9 +147,11 @@ describe('ModalFooter', () => {
     expect(screen.getByText('Dismiss')).toBeInTheDocument();
   });
 
-  it('disables confirm button when selectedCount is 0', () => {
-    render(<ModalFooter {...defaultFooterProps} selectedCount={0} />);
-    expect(screen.getByText('Apply')).toBeDisabled();
+  it('allows applying an empty selection', () => {
+    const onConfirm = vi.fn();
+    render(<ModalFooter {...defaultFooterProps} onConfirm={onConfirm} selectedCount={0} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 
   it('enables confirm button when selectedCount > 0', () => {

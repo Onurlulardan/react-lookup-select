@@ -18,7 +18,8 @@ describe('useLookupSelectState', () => {
     const { result } = renderHook(() => useLookupSelectState(defaultProps()));
 
     expect(result.current.modalOpen).toBe(false);
-    expect(result.current.currentSelections).toEqual([]);
+    expect(result.current.committedRows).toEqual([]);
+    expect(result.current.draftRows).toEqual([]);
   });
 
   it('openModal sets modalOpen to true', () => {
@@ -31,85 +32,77 @@ describe('useLookupSelectState', () => {
     expect(result.current.modalOpen).toBe(true);
   });
 
-  it('cancelSelection restores backup selections', () => {
+  it('cancelSelection discards the draft and keeps the committed rows', () => {
     const { result } = renderHook(() =>
-      useLookupSelectState({ ...defaultProps(), mode: 'multiple' })
+      useLookupSelectState({
+        ...defaultProps(),
+        mode: 'multiple',
+        defaultValue: [mockUsers[0]],
+      })
     );
 
-    // Select a row before opening the modal
-    act(() => {
-      result.current.toggleRowSelection(mockUsers[0]);
-    });
-    expect(result.current.currentSelections).toEqual([mockUsers[0]]);
-
-    // Open modal — this backs up current selections
     act(() => {
       result.current.openModal();
     });
+    expect(result.current.draftRows).toEqual([mockUsers[0]]);
 
-    // Change selections while modal is open (add second user)
     act(() => {
       result.current.toggleRowSelection(mockUsers[1]);
     });
-    // In multiple mode, both user 0 and user 1 should be selected
-    // Note: if this is 1 instead of 2, the manager may have been recreated
-    const selectionsAfterToggle = result.current.currentSelections;
-    expect(selectionsAfterToggle.length).toBeGreaterThanOrEqual(1);
-    expect(selectionsAfterToggle).toContainEqual(mockUsers[1]);
+    expect(result.current.draftRows).toEqual([mockUsers[0], mockUsers[1]]);
+    expect(result.current.committedRows).toEqual([mockUsers[0]]);
 
-    // Cancel — should restore to backup state
     act(() => {
       result.current.cancelSelection();
     });
 
-    // After cancel, selections should be restored to what was before modal opened
-    expect(result.current.currentSelections).toContainEqual(mockUsers[0]);
-    expect(result.current.currentSelections).not.toContainEqual(mockUsers[1]);
+    expect(result.current.committedRows).toEqual([mockUsers[0]]);
+    expect(result.current.draftRows).toEqual([mockUsers[0]]);
     expect(result.current.modalOpen).toBe(false);
   });
 
   it('toggleRowSelection adds and removes rows', () => {
     const { result } = renderHook(() =>
-      useLookupSelectState({ ...defaultProps(), mode: 'multiple' })
+      useLookupSelectState({ ...defaultProps(), mode: 'multiple', defaultOpen: true })
     );
 
     // Add first row
     act(() => {
       result.current.toggleRowSelection(mockUsers[0]);
     });
-    expect(result.current.currentSelections).toEqual([mockUsers[0]]);
+    expect(result.current.draftRows).toEqual([mockUsers[0]]);
     expect(result.current.isRowSelected(mockUsers[0])).toBe(true);
 
     // Add second row
     act(() => {
       result.current.toggleRowSelection(mockUsers[1]);
     });
-    expect(result.current.currentSelections).toEqual([mockUsers[0], mockUsers[1]]);
+    expect(result.current.draftRows).toEqual([mockUsers[0], mockUsers[1]]);
 
     // Remove first row by toggling again
     act(() => {
       result.current.toggleRowSelection(mockUsers[0]);
     });
-    expect(result.current.currentSelections).toEqual([mockUsers[1]]);
+    expect(result.current.draftRows).toEqual([mockUsers[1]]);
     expect(result.current.isRowSelected(mockUsers[0])).toBe(false);
   });
 
   it('clearSelections empties all selections', () => {
     const { result } = renderHook(() =>
-      useLookupSelectState({ ...defaultProps(), mode: 'multiple' })
+      useLookupSelectState({ ...defaultProps(), mode: 'multiple', defaultOpen: true })
     );
 
     act(() => {
       result.current.toggleRowSelection(mockUsers[0]);
       result.current.toggleRowSelection(mockUsers[1]);
     });
-    expect(result.current.currentSelections).toHaveLength(2);
+    expect(result.current.draftRows).toEqual([mockUsers[0], mockUsers[1]]);
 
     act(() => {
       result.current.clearSelections();
     });
 
-    expect(result.current.currentSelections).toEqual([]);
+    expect(result.current.draftRows).toEqual([]);
   });
 
   it('confirmSelection calls onChange with mapped value', () => {
@@ -140,6 +133,7 @@ describe('useLookupSelectState', () => {
       id: mockUsers[0].userId,
       text: `${mockUsers[0].name} ${mockUsers[0].surname}`,
     });
+    expect(result.current.committedRows).toEqual([mockUsers[0]]);
     expect(result.current.modalOpen).toBe(false);
   });
 

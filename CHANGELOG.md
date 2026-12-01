@@ -2,7 +2,7 @@
 
 Changes are recorded here before a release. A versioned entry describes the intended release contents; the npm registry and GitHub Releases confirm what has actually shipped.
 
-## [Unreleased]
+## [2.0.0] - 2026-12-01
 
 ### Added
 

@@ -42,7 +42,6 @@ Modal state is independent: `defaultOpen` sets its initial uncontrolled state, w
 | `onConfirm(value)` | Successful Apply, after onChange |
 | `onCancel()` | Cancel action |
 | `onOpenChange(open)` | Requested modal state change |
-| `onQueryChange(query)` | Initial and subsequent effective query state |
 | `onQueryChange(query)` | Effective search, sort or pagination changes |
 
 A selected row can be deselected even if it later becomes ineligible. Use `mapper.getDisabled` or `selectableRow` to prevent adding a record. Select-all toggles eligible records on the current page or filtered local dataset, not every record on the server.

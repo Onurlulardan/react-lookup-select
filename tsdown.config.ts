@@ -24,6 +24,7 @@ export default defineConfig({
   format: ['cjs', 'esm'],
   dts: true,
   target: 'es2020',
+  fixedExtension: false,
   sourcemap: true,
   clean: true,
   deps: { neverBundle: [/^react(?:\/|$)/, /^react-dom(?:\/|$)/] },

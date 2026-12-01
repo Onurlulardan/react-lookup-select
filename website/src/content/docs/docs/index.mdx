@@ -1,7 +1,9 @@
 ---
 title: "Introduction"
-description: "A React record picker for complex data selection."
+description: "Learn what react-lookup-select is: a searchable React modal data grid with single and multiple selection, remote records and typed outputs."
 ---
+
+react-lookup-select is an MIT-licensed TypeScript library for React 18 and newer that combines a searchable modal table with single or multiple record selection. Its public API supports local arrays, asynchronous server-side pagination, custom renderers and fixed-row virtualization.
 
 A lookup is a selection task where a label alone is not enough. A user choosing a product may need its SKU, price and availability; choosing a customer may require seeing the company and email. LookupSelect combines a trigger with a searchable modal grid and explicit confirmation.
 
@@ -16,8 +18,12 @@ import Demo from '../../../components/demos/Picker';
 ## Where to start
 
 - [Quick start](/docs/quick-start/) — render your first picker.
+- [When to use a record picker](/docs/record-picker/) — compare a modal grid with a dropdown or autocomplete.
 - [Selection](/docs/selection/) — understand confirm, cancel and controlled state.
 - [Data sources](/docs/data-sources/) — connect a remote dataset.
+- [Remote selection recipe](/docs/remote-selection/) — edit a form with records across pages.
 - [Playground](/playground/) — explore the public API interactively.
+
+The documentation and live examples follow the repository source. Check the published npm version before relying on a newly documented API.
 
 The npm package ships ESM, CommonJS, TypeScript declarations and an optional stylesheet. React and React DOM 18 or newer are peer dependencies. The library does not require a particular UI framework.

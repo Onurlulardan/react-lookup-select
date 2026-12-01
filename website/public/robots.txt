@@ -1,0 +1,5 @@
+# Public documentation and source-backed examples are available to search crawlers.
+User-agent: *
+Allow: /
+
+Sitemap: https://react-lookup-select.vercel.app/sitemap-index.xml

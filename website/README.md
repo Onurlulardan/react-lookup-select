@@ -32,3 +32,7 @@ The Playwright suite runs against the built Astro site, not the development serv
 ## Migration notes
 
 The former Storybook scenarios are consolidated rather than reproduced as a second story catalog: selection modes and output formats are in the selection guides, preselected and hydrated values and renderer variants are in Live examples, network latency and failure cases and 1K–25K record sizes are configurable in Playground, and theming and virtualization each have their own guide. Existing standalone examples under the repository's `examples/` directory remain available.
+
+## Search and AI discovery
+
+See [SEARCH.md](SEARCH.md) for the production launch checklist, search crawler policy, IndexNow command, measurement plan and source references. CI validates canonical HTML, metadata, robots, sitemap, social image and the optional llms.txt guide.

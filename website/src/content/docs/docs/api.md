@@ -1,6 +1,6 @@
 ---
 title: "API reference"
-description: "LookupSelect props, callbacks and public TypeScript types."
+description: "React LookupSelect API reference: props, TypeScript generics, valueFormat, returnShape, dataSource, pagination, renderers and callback contracts."
 ---
 
 Import the component and public types from `react-lookup-select`, not internal source paths. Import default CSS from `react-lookup-select/styles.css`.

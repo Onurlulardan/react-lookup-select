@@ -21,12 +21,12 @@ import 'react-lookup-select/styles.css';
   onChange={setSelection}
 />`;
 ---
-<SiteLayout title="react-lookup-select — Select records, not just labels" description="A customizable React record picker with a searchable modal grid, typed values, async data and virtualization.">
+<SiteLayout title="React Lookup Select — Searchable Modal Data Grid & Record Picker" description="Open-source React lookup select with a searchable modal data grid, single and multiple selection, typed values, server-side pagination and virtualization.">
   <section class="shell hero">
     <div>
       <div class="eyebrow">React component / MIT license</div>
       <h1>Select records,<br />not just labels.</h1>
-      <p>When a dropdown is too small for the decision, open a searchable table. Pick one record or many, inspect the details, and commit the selection when ready.</p>
+      <p>react-lookup-select is an open-source React record picker with a searchable modal data grid. Pick one record or many, inspect the details, and commit the selection when ready.</p>
       <div class="actions">
         <a class="action action-primary" href="/docs/quick-start/">Get started <span aria-hidden="true">→</span></a>
         <a class="action" href="/playground/">Open playground</a>
@@ -68,6 +68,18 @@ import 'react-lookup-select/styles.css';
     <div class="shell flex flex-col sm:flex-row justify-between items-start gap-6">
       <div><h2>Try the boundaries.</h2><p class="section-intro">Switch to remote data, test a failed request or scroll through 25,000 records in the playground. Inspect the actual callback payloads.</p></div>
       <a class="action action-primary" href="/playground/">Open playground →</a>
+    </div>
+  </section>
+  <section class="section">
+    <div class="shell">
+      <div class="eyebrow">Choosing the right component</div>
+      <h2>When a React dropdown is not enough</h2>
+      <p class="section-intro">A combobox is useful for short lists and quick autocomplete. A lookup select is useful when the choice depends on several columns, a remote dataset, or a selection that must be reviewed before applying.</p>
+      <div class="feature-list">
+        <article class="feature"><h3>Searchable table select</h3><p>Compare columns and select records without leaving the form.</p><a href="/docs/record-picker/">Record picker vs dropdown →</a></article>
+        <article class="feature"><h3>Server-side multi-select</h3><p>Keep selected IDs across pages and load missing records separately.</p><a href="/docs/remote-selection/">Remote selection recipe →</a></article>
+        <article class="feature"><h3>Large data selection</h3><p>Use a fixed-height virtual grid to limit mounted rows, or request pages from your API.</p><a href="/docs/virtualization/">Virtualization guide →</a></article>
+      </div>
     </div>
   </section>
   <script>

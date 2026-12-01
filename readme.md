@@ -4,9 +4,11 @@
 [![NPM Downloads](https://img.shields.io/npm/dm/react-lookup-select.svg)](https://www.npmjs.com/package/react-lookup-select)
 [![License](https://img.shields.io/github/license/Onurlulardan/react-lookup-select.svg)](LICENSE)
 
-A customizable React record picker. Open a searchable modal grid, select one or more records, and commit the selection explicitly.
+An open-source React lookup select and record picker for structured data. Open a searchable modal data grid, select one or more records, and commit the selection explicitly. Supports server-side pagination, async search and typed selection values.
 
 [Website](https://react-lookup-select.vercel.app/) · [Documentation](https://react-lookup-select.vercel.app/docs/) · [Playground](https://react-lookup-select.vercel.app/playground/)
+
+Read the [record picker vs dropdown guide](https://react-lookup-select.vercel.app/docs/record-picker/) or [server-side multi-select recipe](https://react-lookup-select.vercel.app/docs/remote-selection/) for practical use cases.
 
 ## Installation
 

@@ -17,6 +17,7 @@ async function assembleStyles() {
   }));
   const css = styles.map((style) => style.endsWith('\n') ? style : `${style}\n`).join('');
   await writeFile('dist/styles.css', css);
+  await writeFile('dist/styles.d.css.ts', 'export {};\n');
 }
 
 export default defineConfig({

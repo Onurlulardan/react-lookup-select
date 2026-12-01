@@ -26,7 +26,7 @@ const [pack] = JSON.parse(npm(['pack', '--ignore-scripts', '--json', '--pack-des
 assert.equal(pack.name, manifest.name);
 assert.equal(pack.version, manifest.version);
 const paths = new Set(pack.files.map(file => file.path));
-for (const path of ['package.json', 'dist/index.js', 'dist/index.cjs', 'dist/index.d.ts', 'dist/index.d.cts', 'dist/styles.css', 'LICENSE', 'CHANGELOG.md']) {
+for (const path of ['package.json', 'dist/index.js', 'dist/index.cjs', 'dist/index.d.ts', 'dist/index.d.cts', 'dist/styles.css', 'dist/styles.d.css.ts', 'LICENSE', 'CHANGELOG.md']) {
   assert(paths.has(path), 'Missing from tarball: ' + path);
 }
 assert([...paths].some(path => /^readme\.md$/i.test(path)), 'Missing README');

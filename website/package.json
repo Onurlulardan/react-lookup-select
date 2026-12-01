@@ -1,0 +1,32 @@
+{
+  "name": "react-lookup-select-website",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "check": "node scripts/check-boundaries.mjs && astro check",
+    "preview": "astro preview",
+    "test:e2e": "playwright test",
+    "indexnow": "node scripts/indexnow.mjs"
+  },
+  "dependencies": {
+    "@astrojs/react": "^4.3.0",
+    "@astrojs/starlight": "^0.35.0",
+    "@fontsource-variable/manrope": "5.2.8",
+    "@tailwindcss/vite": "^4.1.0",
+    "astro": "^5.13.0",
+    "react": "19.1.1",
+    "react-dom": "19.1.1",
+    "react-lookup-select": "file:..",
+    "sharp": "^0.34.0",
+    "tailwindcss": "^4.1.0"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.4",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "typescript": "^5.9.2",
+    "@playwright/test": "^1.56.1"
+  }
+}

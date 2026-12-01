@@ -1,0 +1,73 @@
+---
+import '../styles/brand.css';
+import '../styles/site.css';
+import { projectSchema } from '../lib/discovery';
+const { title, description } = Astro.props as { title: string; description: string };
+const canonical = new URL(Astro.url.pathname, Astro.site);
+const social = new URL('/social.png', Astro.site);
+const schema = Astro.site && Astro.url.pathname === '/' ? projectSchema(Astro.site) : undefined;
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{title}</title>
+  <meta name="description" content={description} />
+  <link rel="canonical" href={canonical} />
+  <meta property="og:title" content={title} />
+  <meta property="og:description" content={description} />
+  <meta property="og:url" content={canonical} />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="react-lookup-select" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:image" content={social.href} />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="react-lookup-select — searchable React record picker" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content={title} />
+  <meta name="twitter:description" content={description} />
+  <meta name="twitter:image" content={social.href} />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+  <link rel="sitemap" type="application/xml" href="/sitemap-index.xml" />
+  {schema && <script is:inline type="application/ld+json" set:html={JSON.stringify(schema).replace(/</g, '\\u003c')} />}
+
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <script is:inline>
+    try {
+      const saved = localStorage.getItem('starlight-theme');
+      document.documentElement.dataset.theme = saved === 'dark' || saved === 'light' ? saved :
+        matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    } catch {}
+  </script>
+</head>
+<body class="site">
+  <header class="site-header">
+    <div class="shell">
+      <a href="/" class="wordmark"><img src="/favicon.svg" width="40" height="40" alt="" /><span>react-lookup-select</span></a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="/docs/">Docs</a>
+        <a href="/playground/">Playground</a>
+        <a href="https://github.com/Onurlulardan/react-lookup-select">GitHub</a>
+        <button id="theme-toggle" type="button" aria-label="Toggle color theme">Theme</button>
+      </nav>
+    </div>
+  </header>
+  <main><slot /></main>
+  <footer class="site-footer">
+    <div class="shell">
+      <span>react-lookup-select · MIT licensed</span>
+      <span><a href="https://www.npmjs.com/package/react-lookup-select">npm</a> · <a href="https://github.com/Onurlulardan/react-lookup-select/issues">Report an issue</a></span>
+    </div>
+  </footer>
+  <script>
+    const button = document.getElementById('theme-toggle');
+    button?.addEventListener('click', () => {
+      const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+      document.documentElement.dataset.theme = next;
+      try { localStorage.setItem('starlight-theme', next); } catch {}
+    });
+  </script>
+</body>
+</html>

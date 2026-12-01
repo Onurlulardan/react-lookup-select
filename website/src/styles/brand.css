@@ -1,0 +1,9 @@
+@import '@fontsource-variable/manrope';
+
+:root {
+  --site-font: 'Manrope Variable', Manrope, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --brand-ink: #125247;
+}
+:root[data-theme='dark'] {
+  --brand-ink: #b8e7c6;
+}

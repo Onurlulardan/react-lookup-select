@@ -1,0 +1,6 @@
+{
+  "framework": "astro",
+  "installCommand": "npm ci && npm --prefix website ci --no-audit --no-fund",
+  "buildCommand": "npm run build && npm --prefix website run build",
+  "outputDirectory": "website/dist"
+}

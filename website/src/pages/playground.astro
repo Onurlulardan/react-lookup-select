@@ -1,0 +1,10 @@
+---
+import SiteLayout from '../layouts/SiteLayout.astro';
+import Playground from '../components/playground/Playground';
+---
+<SiteLayout title="React Lookup Select Playground — Live Modal Grid Demo" description="Try a real React searchable modal grid: single and multiple selection, async pagination, retry, themes, virtualization and copyable TypeScript code.">
+  <div class="shell playground-page">
+    <header class="page-heading"><div class="eyebrow">Interactive reference</div><h1>Playground.</h1><p>Change a configuration, open the picker, and inspect what the component returns. Each configuration starts a fresh selection session.</p></header>
+    <Playground client:load />
+  </div>
+</SiteLayout>

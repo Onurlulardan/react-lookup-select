@@ -35,3 +35,42 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  website:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+      - name: Install library dependencies
+        run: npm ci
+      - name: Build local package
+        run: npm run build
+      - name: Install website dependencies
+        run: npm --prefix website ci --no-audit --no-fund
+      - name: Check website
+        run: npm --prefix website run check
+      - name: Build static website
+        run: npm --prefix website run build
+      - name: Verify output routes
+        run: |
+          test -f website/dist/index.html
+          test -f website/dist/docs/index.html
+          test -f website/dist/playground/index.html
+      - name: Install Chromium
+        working-directory: website
+        run: npx playwright install --with-deps chromium
+      - name: Browser smoke tests
+        working-directory: website
+        run: npm run test:e2e
+      - name: Upload browser screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: website-browser-review
+          path: |
+            website/test-results/
+            website/playwright-report/
+          if-no-files-found: ignore

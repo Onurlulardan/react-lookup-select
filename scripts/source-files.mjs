@@ -2,7 +2,7 @@ import { readdirSync } from 'node:fs';
 import { extname, join, relative } from 'node:path';
 
 const generatedDirectories = new Set([
-  '.git', 'node_modules', 'dist', 'build', 'coverage', 'storybook-static',
+  '.git', 'node_modules', 'dist', 'build', 'coverage', 'website',
 ]);
 
 export const scriptExtensions = [

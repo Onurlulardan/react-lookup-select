@@ -1,11 +1,9 @@
 import eslint from '@eslint/js';
 import tseslint from 'typescript-eslint';
-import storybook from 'eslint-plugin-storybook';
 
 export default tseslint.config(
   eslint.configs.recommended,
   ...tseslint.configs.recommended,
-  ...storybook.configs['flat/recommended'],
   {
     languageOptions: {
       ecmaVersion: 2020,
@@ -29,18 +27,17 @@ export default tseslint.config(
     ignores: [
       'dist/',
       'node_modules/',
-      'storybook-static/',
+      'website/**',
       'coverage/',
       'build/',
       'examples/',
     ],
   },
   {
-    files: ['stories/**', 'src/**/__tests__/**'],
+    files: ['src/**/__tests__/**'],
     rules: {
       '@typescript-eslint/no-unused-vars': 'off',
       '@typescript-eslint/no-explicit-any': 'off',
-      'storybook/no-renderer-packages': 'off',
     },
   }
 );

@@ -1,0 +1,27 @@
+---
+title: "Virtualization"
+description: "Render large result sets with a bounded grid viewport."
+---
+
+Virtualization reduces the number of mounted rows. Enable it with `virtualization`; it is active when the current grid data reaches `virtualThreshold` (100 by default).
+
+```tsx
+<LookupSelect
+  data={parts}
+  columns={columns}
+  mapper={mapper}
+  virtualization
+  virtualRowHeight={44}
+  virtualContainerHeight={400}
+  virtualOverscan={5}
+  virtualThreshold={100}
+/>
+```
+
+import Demo from '../../../components/demos/Picker';
+
+<Demo client:visible preset={{ count: 10000, virtual: true }} />
+
+Virtual rows use a fixed height; design cell renderers to fit that height. If no explicit row height is supplied, the component measures the theme row height. Overscan keeps additional rows around the viewport. A focused row can be retained outside the visible range for keyboard navigation.
+
+With a remote source, the current page (not the server's total count) determines whether virtualization activates. Virtualization reduces DOM work but does not eliminate filtering, sorting, identity calculation, or network transfer. For large databases use server-side pagination and benchmark real datasets on representative devices. No universal performance figures are promised.

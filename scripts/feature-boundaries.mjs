@@ -27,9 +27,6 @@ function importRule(file, dependency, from, to) {
   if (from && !isTest(file) && dependency.startsWith('src/testing/')) {
     return 'Production features must not depend on test infrastructure.';
   }
-  if (file.startsWith('stories/') && dependency.startsWith('src/') && dependency !== rootEntry && dependency !== styleEntry) {
-    return 'Stories must use the package source entry points.';
-  }
   if (to && file.startsWith('src/')) {
     const isEntry = isFeatureEntry(dependency, to);
     if (from === to && isEntry) return 'Files within a feature must use direct sibling imports.';

@@ -1,0 +1,20 @@
+.demo-button, .recipe-dialog button, .recipe-cell {
+  font: inherit; border: 1px solid #aebfb4; border-radius: 5px; padding: 7px 10px;
+  background: #f3f7f2; color: #204739; cursor: pointer;
+}
+.demo-button { margin: 8px 0; }
+.demo-button:disabled, .recipe-dialog button:disabled { opacity: .55; cursor: not-allowed; }
+.recipe-dialog {
+  border: 1px solid #aebfb4; border-radius: 9px; background: #fff; color: #21352c;
+  width: min(720px, calc(100vw - 32px)); padding: 0; max-height: 90dvh; overflow: auto;
+}
+.recipe-dialog::backdrop { background: #10231c90; }
+.recipe-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px; border-bottom: 1px solid #d8e1d9; }
+.recipe-content { padding: 16px; }
+.recipe-search { display: grid; gap: 5px; margin-bottom: 12px; }
+.recipe-search input { padding: 8px; color: #21352c; background: #fff; border: 1px solid #aebfb4; border-radius: 5px; font: inherit; }
+.recipe-toolbar { display: flex; gap: 8px; align-items: center; justify-content: flex-end; flex-wrap: wrap; margin-block: 10px; }
+.recipe-cards { display: grid; grid-template-columns: repeat(auto-fit,minmax(160px,1fr)); gap: 8px; }
+.recipe-dialog .recipe-cards button { display: grid; text-align: left; gap: 6px; padding: 12px; background: #fff; }
+.recipe-dialog .recipe-cards button[aria-pressed=true] { border-color: #18584d; background: #e8f1e8; }
+.recipe-dialog :focus-visible { outline: 2px solid #18584d; outline-offset: 3px; }

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 const origin = 'https://react-lookup-select.vercel.app';
 const pages = ['/', '/playground/', '/docs/', '/docs/record-picker/', '/docs/remote-selection/',
-  '/docs/quick-start/', '/docs/data-sources/', '/docs/api/'];
+  '/docs/quick-start/', '/docs/data-sources/', '/docs/api/', '/docs/changelog/'];
 
 test('canonical metadata and content work without JavaScript', async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false, baseURL: 'http://127.0.0.1:4321' });

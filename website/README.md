@@ -36,3 +36,7 @@ The former Storybook scenarios are consolidated rather than reproduced as a seco
 ## Search and AI discovery
 
 See [SEARCH.md](SEARCH.md) for the production launch checklist, search crawler policy, IndexNow command, measurement plan and source references. CI validates canonical HTML, metadata, robots, sitemap, social image and the optional llms.txt guide.
+
+## Release notes
+
+The Starlight changelog is generated from the repository-root `CHANGELOG.md` by the predev, precheck and prebuild npm scripts. Edit only the root file; the generated page is ignored by Git. Follow [RELEASING.md](../RELEASING.md) for the manual npm release workflow. Vercel still deploys the website from source independently of publication.

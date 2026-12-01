@@ -6,7 +6,7 @@
 
 An open-source React lookup select and record picker for structured data. Open a searchable modal data grid, select one or more records, and commit the selection explicitly. Supports server-side pagination, async search and typed selection values.
 
-[Website](https://react-lookup-select.vercel.app/) · [Documentation](https://react-lookup-select.vercel.app/docs/) · [Playground](https://react-lookup-select.vercel.app/playground/)
+[Website](https://react-lookup-select.vercel.app/) · [Documentation](https://react-lookup-select.vercel.app/docs/) · [Playground](https://react-lookup-select.vercel.app/playground/) · [Changelog](https://react-lookup-select.vercel.app/docs/changelog/)
 
 Read the [record picker vs dropdown guide](https://react-lookup-select.vercel.app/docs/record-picker/) or [server-side multi-select recipe](https://react-lookup-select.vercel.app/docs/remote-selection/) for practical use cases.
 
@@ -81,6 +81,10 @@ npm run website:dev
 ```
 
 The Astro site consumes the checked-out package through public exports. Run `npm run dev` in a separate terminal to watch changes to the library. See [website/README.md](website/README.md) for website checks and deployment.
+
+## Releases
+
+Release notes are maintained in [CHANGELOG.md](CHANGELOG.md). Maintainers publish explicitly through the manual GitHub Actions workflow described in [RELEASING.md](RELEASING.md). Website documentation follows the checked-out source; check npm versions before relying on unreleased changes.
 
 ## License
 

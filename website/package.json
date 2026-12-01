@@ -8,7 +8,10 @@
     "check": "node scripts/check-boundaries.mjs && astro check",
     "preview": "astro preview",
     "test:e2e": "playwright test",
-    "indexnow": "node scripts/indexnow.mjs"
+    "indexnow": "node scripts/indexnow.mjs",
+    "predev": "node scripts/sync-changelog.mjs",
+    "prebuild": "node scripts/sync-changelog.mjs",
+    "precheck": "node scripts/sync-changelog.mjs"
   },
   "dependencies": {
     "@astrojs/react": "^4.3.0",

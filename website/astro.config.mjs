@@ -13,7 +13,7 @@ export default defineConfig({
       title: 'react-lookup-select',
       description: 'React lookup select documentation: searchable modal data grid, typed selection, server-side pagination and virtualization.',
       head: [
-        { tag: 'meta', attrs: { name: 'robots', content: 'index, follow, max-image-preview:large, max-snippet:-1' } },
+        { tag: 'meta', attrs: { name: 'robots', content: 'max-image-preview:large, max-snippet:-1' } },
         { tag: 'meta', attrs: { property: 'og:site_name', content: 'react-lookup-select' } },
         { tag: 'meta', attrs: { property: 'og:image', content: 'https://react-lookup-select.vercel.app/social.png' } },
         { tag: 'meta', attrs: { property: 'og:image:alt', content: 'react-lookup-select — searchable React record picker' } },

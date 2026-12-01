@@ -31,7 +31,7 @@ const schema = Astro.site && Astro.url.pathname === '/' ? projectSchema(Astro.si
   <meta name="twitter:image" content={social.href} />
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
   <link rel="sitemap" type="application/xml" href="/sitemap-index.xml" />
-  {schema && <script type="application/ld+json" set:html={JSON.stringify(schema).replace(/</g, '\\u003c')} />}
+  {schema && <script is:inline type="application/ld+json" set:html={JSON.stringify(schema).replace(/</g, '\\u003c')} />}
 
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <script is:inline>

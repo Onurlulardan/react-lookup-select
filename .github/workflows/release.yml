@@ -102,7 +102,7 @@ jobs:
         working-directory: release-artifacts
         run: sha256sum --check SHA256SUMS
       - name: Publish validated tarball using OIDC
-        run: npm publish "release-artifacts/react-lookup-select-$RELEASE_VERSION.tgz" --access public --tag latest --ignore-scripts
+        run: npm publish "./release-artifacts/react-lookup-select-$RELEASE_VERSION.tgz" --access public --tag latest --ignore-scripts
       - name: Summary
         run: echo "Published react-lookup-select@$RELEASE_VERSION to npm." >> "$GITHUB_STEP_SUMMARY"
 

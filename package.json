@@ -23,7 +23,8 @@
     "./styles.css": "./dist/styles.css"
   },
   "files": [
-    "dist"
+    "dist",
+    "CHANGELOG.md"
   ],
   "peerDependencies": {
     "react": ">=18",
@@ -38,7 +39,8 @@
     "prepare": "husky install",
     "website:dev": "npm run build && npm --prefix website run dev",
     "website:build": "npm run build && npm --prefix website run build",
-    "website:check": "npm --prefix website run check"
+    "website:check": "npm --prefix website run check",
+    "check:package": "node scripts/check-package.mjs"
   },
   "publishConfig": {
     "access": "public"
@@ -60,9 +62,14 @@
     "combobox",
     "picker",
     "headless",
-    "a11y"
+    "a11y",
+    "typescript",
+    "multi-select",
+    "data-grid",
+    "virtualization",
+    "server-side-pagination"
   ],
-  "description": "A headless, customizable React lookup select component with modal and grid support",
+  "description": "Open-source React record picker with a searchable modal data grid, typed selection, async pagination and virtualization",
   "devDependencies": {
     "@eslint/js": "^9.39.4",
     "@testing-library/dom": "^10.4.1",

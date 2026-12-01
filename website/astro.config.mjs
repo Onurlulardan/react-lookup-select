@@ -29,7 +29,7 @@ export default defineConfig({
         { label: 'Selection', items: ['docs/record-picker', 'docs/selection', 'docs/value-formats', 'docs/hydration'] },
         { label: 'Data', items: ['docs/data-sources', 'docs/remote-selection', 'docs/virtualization'] },
         { label: 'Customization', items: ['docs/theming', 'docs/renderers', 'docs/accessibility', 'docs/examples'] },
-        { label: 'Reference', items: ['docs/api', 'docs/recipes'] },
+        { label: 'Reference', items: ['docs/api', 'docs/recipes', 'docs/changelog'] },
       ],
     }),
   ],

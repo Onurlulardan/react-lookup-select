@@ -1,0 +1,118 @@
+name: Release to npm
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version already committed on main (e.g. 2.0.0)'
+        required: true
+        type: string
+      publish:
+        description: 'Publish to npm and create GitHub Release (unchecked = validate only)'
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npm-release
+  cancel-in-progress: false
+
+env:
+  RELEASE_VERSION: ${{ inputs.version }}
+
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/main' && github.repository == 'Onurlulardan/react-lookup-select'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Verify release version
+        run: node scripts/release-check.mjs
+      - run: npm ci
+      - run: npm run lint
+      - run: npx tsc --noEmit
+      - run: npx vitest run
+      - run: npm run build
+      - name: Pack and test isolated consumers
+        run: npm run check:package
+      - name: Extract release notes
+        if: inputs.publish
+        run: node scripts/release-check.mjs --notes
+      - name: Check Astro documentation
+        run: |
+          npm --prefix website ci --no-audit --no-fund
+          npm --prefix website run check
+          npm --prefix website run build
+          test -f website/dist/docs/changelog/index.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm-package
+          path: release-artifacts/
+          if-no-files-found: error
+      - name: Summary
+        run: |
+          echo "### Validated react-lookup-select@$RELEASE_VERSION" >> "$GITHUB_STEP_SUMMARY"
+          echo "Publish requested: ${{ inputs.publish }}" >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    needs: validate
+    if: inputs.publish && github.ref == 'refs/heads/main' && github.repository == 'Onurlulardan/react-lookup-select'
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+          package-manager-cache: false
+      - name: Verify npm CLI supports trusted publishing
+        run: |
+          npm --version
+          node -e 'const [a,b,c]=process.argv[1].split(".").map(Number); if (a<11 || (a===11 && (b<5 || (b===5 && c<1)))) process.exit(1)' "$(npm --version)"
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm-package
+          path: release-artifacts
+      - name: Check registry version and tag
+        run: node scripts/release-check.mjs --registry
+      - name: Publish validated tarball using OIDC
+        run: npm publish "release-artifacts/react-lookup-select-$RELEASE_VERSION.tgz" --access public --tag latest --ignore-scripts
+      - name: Summary
+        run: echo "Published react-lookup-select@$RELEASE_VERSION to npm." >> "$GITHUB_STEP_SUMMARY"
+
+  github-release:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm-package
+          path: release-artifacts
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_SHA: ${{ github.sha }}
+        run: |
+          gh release create "v$RELEASE_VERSION" \
+            --target "$RELEASE_SHA" \
+            --title "v$RELEASE_VERSION" \
+            --notes-file release-artifacts/notes.md \
+            "release-artifacts/react-lookup-select-$RELEASE_VERSION.tgz"

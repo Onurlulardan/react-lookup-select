@@ -51,3 +51,7 @@ pnpm-lock.yaml
 # Browser test output
 website/test-results/
 website/playwright-report/
+
+# Generated release artifacts and documentation
+release-artifacts/
+website/src/content/docs/docs/changelog.md

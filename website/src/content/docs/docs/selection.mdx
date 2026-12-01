@@ -14,17 +14,21 @@ import Demo from '../../../components/demos/Picker';
 Pass `defaultValue` for initial uncontrolled selection. Pass `value` (including `null` or an empty array) to control selection externally. With a controlled value, update the parent in `onChange`; the component does not take ownership of that value.
 
 ```tsx
-const [ids, setIds] = useState<IdText[]>([]);
+function PartPicker() {
+  const [values, setValues] = useState<IdText[]>([]);
 
-<LookupSelect
-  data={parts}
-  columns={columns}
-  mapper={mapper}
-  mode="multiple"
-  valueFormat="id-text"
-  value={ids}
-  onChange={setIds}
-/>
+  return (
+    <LookupSelect
+      data={parts}
+      columns={columns}
+      mapper={mapper}
+      mode="multiple"
+      valueFormat="id-text"
+      value={values}
+      onChange={setValues}
+    />
+  );
+}
 ```
 
 Modal state is independent: `defaultOpen` sets its initial uncontrolled state, while `open` and `onOpenChange` allow the parent to control it.
@@ -38,6 +42,7 @@ Modal state is independent: `defaultOpen` sets its initial uncontrolled state, w
 | `onConfirm(value)` | Successful Apply, after onChange |
 | `onCancel()` | Cancel action |
 | `onOpenChange(open)` | Requested modal state change |
+| `onQueryChange(query)` | Initial and subsequent effective query state |
 | `onQueryChange(query)` | Effective search, sort or pagination changes |
 
 A selected row can be deselected even if it later becomes ineligible. Use `mapper.getDisabled` or `selectableRow` to prevent adding a record. Select-all toggles eligible records on the current page or filtered local dataset, not every record on the server.

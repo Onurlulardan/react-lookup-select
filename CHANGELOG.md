@@ -18,6 +18,7 @@ Changes are recorded here before a release. A versioned entry describes the inte
 - Public TypeScript selection contracts and generic inference.
 - Storybook replaced by Astro and Starlight; examples consolidated into the documentation.
 - Package validation now tests packed ESM, CommonJS, types, CSS and React 18/19 consumers before publication.
+- Dependency audits now run in CI and release validation. Packed consumer checks compile documentation examples with TypeScript 5.4 and 6.0.
 
 ### Migration notes
 

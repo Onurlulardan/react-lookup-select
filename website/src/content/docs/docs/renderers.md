@@ -16,15 +16,17 @@ Use render props to replace larger UI surfaces. The library supplies data and st
 
 | Prop | Responsibility |
 | --- | --- |
-| `renderTrigger` | Receive selected row(s); render an opener |
-| `renderModal` | Render dialog, provided header and children |
-| `renderHeader` | Replace default title and close control |
-| `renderGrid` | Render rows, selection, sort and feedback |
-| `renderSearch` | Render search input with value and onChange |
-| `renderPagination` | Render page/page-size controls |
-| `renderFooter` | Apply, cancel and pending selection actions |
+| `renderTrigger` | Receives hydrated committed rows as one row or null in single mode, or an array in multiple mode. |
+| `renderModal` | `ModalRenderProps<T>` supplies `isOpen`, `onClose`, header, children, optional query/loading/error and selection counts. |
+| `renderHeader` | `HeaderRenderProps<T>` supplies title, close, search and clear-all controls and counts. The library still renders its search area separately. |
+| `renderGrid` | `GridRenderProps<T>` supplies visible rows, columns, selected IDs, eligibility, sorting, retry and selection actions. |
+| `renderSearch` | `SearchRenderProps` supplies current input value, change and optional clear callbacks, labels and query. |
+| `renderPagination` | `PaginationRenderProps` supplies one-based page, total pages and records, page size and change callbacks. |
+| `renderFooter` | `FooterRenderProps<T>` supplies apply/cancel, counts, page controls and pending-selection actions. |
 
 For custom grids, `onRowSelect(row)` toggles a row, not an ID array. Use `selectedIds` and `mapper.getId(row)` to derive selected state; `canToggleRow` accounts for already-selected rows that have become ineligible.
+
+`onSelectAll` applies to eligible records in the current grid data, including the current page for paginated sources. `onClearAll` clears the whole draft. Grid, modal, header and footer renderers can inspect `pendingSelectedIds`. In a custom footer, use `canConfirm` and `confirmationDisabledReason` to present the Apply state. `onClearPending` removes unresolved IDs from the draft and keeps hydrated rows.
 
 ```tsx
 <LookupSelect

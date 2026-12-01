@@ -1,6 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
-import { defineConfig } from 'tsup';
+import { defineConfig } from 'tsdown';
 
 async function assembleStyles() {
   const entry = resolve('src/styles.css');
@@ -23,9 +23,9 @@ export default defineConfig({
   entry: ['src/index.ts'],
   format: ['cjs', 'esm'],
   dts: true,
-  splitting: false,
+  target: 'es2020',
   sourcemap: true,
   clean: true,
-  external: ['react', 'react-dom'],
-  onSuccess: assembleStyles,
+  deps: { neverBundle: [/^react(?:\/|$)/, /^react-dom(?:\/|$)/] },
+  hooks: { 'build:done': assembleStyles },
 });

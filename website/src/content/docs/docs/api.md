@@ -5,6 +5,8 @@ description: "React LookupSelect API reference: props, TypeScript generics, valu
 
 Import the component and public types from `react-lookup-select`, not internal source paths. Import default CSS from `react-lookup-select/styles.css`.
 
+The source package supports React and React DOM 18 and 19. TypeScript consumers need 5.4 or later for the built-in `NoInfer` used by the shipped declarations. The [repository compatibility matrix](https://github.com/Onurlulardan/react-lookup-select#compatibility) lists the packed consumer checks.
+
 ## Data and selection
 
 | Prop | Type / default |
@@ -19,7 +21,7 @@ Import the component and public types from `react-lookup-select`, not internal s
 | hydrationRows | readonly T[] |
 | returnShape | id-text / row / custom (id-text) |
 | returnMap | ReturnMap<T,R>; required for custom |
-| selectableRow | (row: T) => boolean |
+| selectableRow | (row: T) => boolean. New selection requires this to allow the row and `mapper.getDisabled` to leave it enabled. A selected row can still be removed. |
 
 If both data and dataSource are provided, the grid uses remote data; local data can still contribute to selection hydration.
 
@@ -28,7 +30,7 @@ If both data and dataSource are provided, the grid uses remote data; local data 
 | Prop | Default / type |
 | --- | --- |
 | open, defaultOpen | boolean (uncontrolled initially false) |
-| modalTitle | Translation default |
+| modalTitle | `i18n.modalTitle` or “Select Record” |
 | icon | ReactNode |
 | pageSize | 20 |
 | virtualization | false |
@@ -41,9 +43,9 @@ If both data and dataSource are provided, the grid uses remote data; local data 
 | theme | ThemeTokens |
 | classNames | ClassNames |
 | styles | Styles |
-| i18n | i18nStrings |
+| i18n | Partial `i18nStrings` overrides with English fallbacks |
 
-See [custom renderers](/docs/renderers/) for the seven render props and [selection](/docs/selection/) for callbacks.
+See [custom renderers](/docs/renderers/) for the seven render props, [selection](/docs/selection/) for callback payloads and timing, and [theming](/docs/theming/) for styling parts.
 
 ## Core type contracts
 
@@ -69,6 +71,7 @@ The component infers output shape from mode, returnShape and returnMap. You can 
 
 ## Exported types
 
+- Component: LookupSelectProps.
 - Selection: SelectMode, RowId, IdText, SelectionOutput, SelectionInputProps, ValueFormat, ValueMapper, ReturnShape, ReturnMap.
 - Grid: ColumnDef, VirtualizationConfig, GridRenderProps.
 - Data: QueryState, DataSourceResult, DataSourceFn.

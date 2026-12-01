@@ -5,6 +5,8 @@ description: "Apply variants, theme tokens, CSS variables and part styles."
 
 The default stylesheet includes four variants: `default`, `dark`, `minimal` and `compact`. The size options are `small`, `medium` and `large`.
 
+`classNames` and `styles` accept `root`, `trigger`, `modal`, `header`, `footer`, `grid`, `row`, `cell` and `tag`. Each `styles` entry accepts React CSS properties and custom properties such as `--lookup-select-color-primary`. Custom renderers own their markup and apply any supplied styles themselves.
+
 import Demo from '../../../components/demos/Picker';
 
 <Demo client:visible preset={{ theme: 'dark', size: 'large' }} />

@@ -85,3 +85,5 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm run check:package
+      - name: Validate release version guard
+        run: RELEASE_VERSION="$(node -p 'require(\"./package.json\").version')" node scripts/release-check.mjs

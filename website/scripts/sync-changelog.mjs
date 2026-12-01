@@ -8,6 +8,7 @@ const destination = fileURLToPath(new URL('../src/content/docs/docs/changelog.md
 const frontmatter = [
   '---',
   'title: "Changelog"',
+  'editUrl: "https://github.com/Onurlulardan/react-lookup-select/edit/main/CHANGELOG.md"',
   'description: "Release notes and upcoming changes for react-lookup-select, including API changes and migration guidance."',
   '---',
   '',

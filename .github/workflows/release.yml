@@ -86,7 +86,6 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24'
-          registry-url: 'https://registry.npmjs.org'
           package-manager-cache: false
       - name: Verify npm CLI supports trusted publishing
         run: |
@@ -102,7 +101,7 @@ jobs:
         working-directory: release-artifacts
         run: sha256sum --check SHA256SUMS
       - name: Publish validated tarball using OIDC
-        run: npm publish "./release-artifacts/react-lookup-select-$RELEASE_VERSION.tgz" --access public --tag latest --ignore-scripts
+        run: npm publish "./release-artifacts/react-lookup-select-$RELEASE_VERSION.tgz" --registry=https://registry.npmjs.org/ --access public --tag latest --ignore-scripts
       - name: Summary
         run: echo "Published react-lookup-select@$RELEASE_VERSION to npm." >> "$GITHUB_STEP_SUMMARY"
 

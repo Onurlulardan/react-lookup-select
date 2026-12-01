@@ -66,9 +66,20 @@ export function PartPicker() {
 
 Read the [API reference](https://react-lookup-select.vercel.app/docs/api/) for prop defaults and the [live examples](https://react-lookup-select.vercel.app/docs/examples/) for integration patterns.
 
+## Compatibility
+
+| Scope | Supported or tested versions |
+| --- | --- |
+| React and React DOM | 18 and 19. Packed server-rendering checks use 18.3.1 and 19.3.1. |
+| TypeScript consumers | 5.4 minimum for `NoInfer`. Packed ESM/CJS declarations and docs examples run against 5.4 and 6.0 for both React majors. |
+| Library development and CI | Node 22.23.4+ on the 22 line or 24.15+ on the 24 line. |
+| Website and npm release | Node 24.15+ on the 24 line. Release uses npm 11.5.1 or later. |
+
+The package has no Node engines restriction for consumers and its JavaScript build targets ES2020. The development requirements apply to this repository's toolchain.
+
 ## Development
 
-Use Node 22 for the website. From the repository root:
+From the repository root:
 
 ```sh
 npm ci

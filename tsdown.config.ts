@@ -1,6 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
-import { defineConfig } from 'tsup';
+import { defineConfig } from 'tsdown';
 
 async function assembleStyles() {
   const entry = resolve('src/styles.css');
@@ -17,15 +17,17 @@ async function assembleStyles() {
   }));
   const css = styles.map((style) => style.endsWith('\n') ? style : `${style}\n`).join('');
   await writeFile('dist/styles.css', css);
+  await writeFile('dist/styles.d.css.ts', 'export {};\n');
 }
 
 export default defineConfig({
   entry: ['src/index.ts'],
   format: ['cjs', 'esm'],
   dts: true,
-  splitting: false,
+  target: 'es2020',
+  fixedExtension: false,
   sourcemap: true,
   clean: true,
-  external: ['react', 'react-dom'],
-  onSuccess: assembleStyles,
+  deps: { neverBundle: [/^react(?:\/|$)/, /^react-dom(?:\/|$)/] },
+  hooks: { 'build:done': assembleStyles },
 });

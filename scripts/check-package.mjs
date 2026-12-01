@@ -5,9 +5,11 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import process from 'node:process';
 import console from 'node:console';
+import { checkDocExamples } from './check-doc-examples.mjs';
 
 const root = process.cwd();
 const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+assert.deepEqual(manifest.dependencies ?? {}, {}, 'The package must have zero direct runtime dependencies');
 const npmCli = process.env.npm_execpath;
 assert(npmCli, 'Run via npm run check:package after npm run build.');
 const artifacts = resolve(root, 'release-artifacts');
@@ -24,7 +26,7 @@ const [pack] = JSON.parse(npm(['pack', '--ignore-scripts', '--json', '--pack-des
 assert.equal(pack.name, manifest.name);
 assert.equal(pack.version, manifest.version);
 const paths = new Set(pack.files.map(file => file.path));
-for (const path of ['package.json', 'dist/index.js', 'dist/index.cjs', 'dist/index.d.ts', 'dist/index.d.cts', 'dist/styles.css', 'LICENSE', 'CHANGELOG.md']) {
+for (const path of ['package.json', 'dist/index.js', 'dist/index.cjs', 'dist/index.d.ts', 'dist/index.d.cts', 'dist/styles.css', 'dist/styles.d.css.ts', 'LICENSE', 'CHANGELOG.md']) {
   assert(paths.has(path), 'Missing from tarball: ' + path);
 }
 assert([...paths].some(path => /^readme\.md$/i.test(path)), 'Missing README');
@@ -61,20 +63,26 @@ const types = [
   "LookupSelect(props);",
 ].join('\n');
 
-for (const react of ['18.3.1', '19.1.1']) {
+for (const react of ['18.3.1', manifest.devDependencies.react.replace(/^\^/, '')]) {
   const consumer = mkdtempSync(join(tmpdir(), 'lookup-package-'));
   try {
     const major = react.split('.')[0];
     writeFileSync(join(consumer, 'package.json'), JSON.stringify({ private: true, type: 'module' }));
     npm(['install', '--ignore-scripts', '--no-audit', '--no-fund', '--no-package-lock',
-      tarball, 'react@' + react, 'react-dom@' + react, '@types/react@' + major, '@types/react-dom@' + major], consumer);
+      tarball, 'react@' + react, 'react-dom@' + react, '@types/react@' + major, '@types/react-dom@' + major,
+      'typescript@5.4.5'], consumer);
     writeFileSync(join(consumer, 'smoke.mjs'), runtime);
     writeFileSync(join(consumer, 'smoke.mts'), types);
     writeFileSync(join(consumer, 'smoke.cts'), types);
     execFileSync(process.execPath, ['smoke.mjs'], { cwd: consumer, stdio: 'inherit' });
-    execFileSync(process.execPath, [join(root, 'node_modules/typescript/bin/tsc'),
-      '--noEmit', '--strict', '--module', 'NodeNext', '--target', 'ES2020',
-      'smoke.mts', 'smoke.cts'], { cwd: consumer, stdio: 'inherit' });
+    for (const base of [consumer, root]) {
+      const compiler = join(base, 'node_modules/typescript/bin/tsc');
+      const version = execFileSync(process.execPath, [compiler, '--version'], { encoding: 'utf8' }).trim();
+      console.log('React ' + react + ' with TypeScript ' + version);
+      execFileSync(process.execPath, [compiler, '--noEmit', '--strict', '--module', 'NodeNext', '--target',
+        'ES2020', 'smoke.mts', 'smoke.cts'], { cwd: consumer, stdio: 'inherit' });
+      checkDocExamples(root, consumer, compiler);
+    }
     console.log('Packed consumer validation passed for React ' + react);
   } finally {
     rmSync(consumer, { recursive: true, force: true });

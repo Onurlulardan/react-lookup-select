@@ -6,6 +6,7 @@ async function hydrate(page: Page) {
 }
 
 test('landing page selection, cancel and responsive layout', async ({ page }, testInfo) => {
+  await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/');
   await hydrate(page);
   await expect(page.getByRole('heading', { name: /Select records, not just labels/ })).toBeVisible();
@@ -22,7 +23,12 @@ test('landing page selection, cancel and responsive layout', async ({ page }, te
   await dialog.getByRole('checkbox', { name: 'Select Drive belt option' }).check();
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(page.locator('.demo-output')).not.toContainText('Drive belt');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await page.getByRole('button', { name: 'Toggle color theme' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.goto('/docs/');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.goBack();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: testInfo.outputPath('landing-mobile.png'), fullPage: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);

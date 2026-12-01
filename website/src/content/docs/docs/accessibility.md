@@ -37,4 +37,4 @@ Override built-in strings using the `i18n` prop; formatters receive the relevant
 />
 ```
 
-The public `i18nStrings` type lists text and accessible-label overrides. Localize column titles and record labels yourself.
+Overrides are optional and fall back to English. Use `searchLabel`, `gridLabel`, `selectRowLabel(text)`, `sortColumnLabel(title)` and `removeTagLabel(text)` for accessible names. Use `pendingSelection(count)`, `hydrationRequired` and `clearPendingText` for unresolved selections. Pagination accepts formatters including `pageLabel(page)` and `recordsInfo(start, end, total)`. The public `i18nStrings` type lists the complete set. Localize column titles and mapper labels in your application.

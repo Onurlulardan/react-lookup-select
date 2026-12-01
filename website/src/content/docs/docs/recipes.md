@@ -27,9 +27,9 @@ Do not pass third-party selection callbacks directly to onRowSelect: most table 
 
 ## Ant Design dialog
 
-Use Ant Design's Modal for the dialog shell and keep the library's search, grid and footer. In Ant Design 5, the open and onCancel props control the modal and footer={null} disables its default footer.
+Use Ant Design's Modal for the dialog shell and keep the library's search, grid and footer. Ant Design 5 and 6 expose `open`, `onCancel` and `footer={null}`. This integration sketch was checked against the API reference and is untested in CI.
 
-```tsx
+```tsx third-party
 import { Modal } from 'antd';
 
 <LookupSelect
@@ -48,9 +48,9 @@ import { Modal } from 'antd';
 
 ## Material UI dialog
 
-Use Dialog, DialogTitle and DialogContent from Material UI. This replaces only the shell; the supplied children still contain the library's picker controls.
+Use Dialog, DialogTitle and DialogContent from Material UI. The supplied children contain the picker controls. This integration sketch was checked against the current Dialog API and is untested in CI.
 
-```tsx
+```tsx third-party
 import { Dialog, DialogTitle, DialogContent } from '@mui/material';
 
 <LookupSelect

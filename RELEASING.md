@@ -4,7 +4,7 @@ Only a maintainer explicitly dispatching **Release to npm** can publish via CI. 
 
 ## 1. Configure npm Trusted Publishing (one time)
 
-The workflow uses npm OIDC on a GitHub-hosted runner with Node 24. Trusted Publishing requires npm 11.5.1 or later and Node 22.14 or later. No permanent npm publish token is required.
+The workflow uses npm OIDC on a GitHub-hosted runner with Node 24 and npm 11.5.1 or later. No permanent npm publish token is required.
 
 Sign in to npmjs.com with an account that owns or maintains the package. Open the package settings, then **Trusted Publisher → GitHub Actions**:
 
@@ -58,7 +58,7 @@ The website's changelog is generated from the root file. It identifies the docum
 Open [Actions → Release to npm](https://github.com/Onurlulardan/react-lookup-select/actions/workflows/release.yml) → **Run workflow**. Select main. Enter the exact version committed in package.json.
 
 - Leave **Publish** unchecked to validate only. This checks the library, installs the packed artifact into isolated React 18 and 19 consumers, checks both declaration formats and builds the website. Download the npm-package artifact to inspect it.
-- When ready, run the workflow again with **Publish** checked. It requires matching versioned changelog notes, then publishes the same tested tarball, and finally creates a GitHub Release and version tag for the source commit. The publish job has OIDC permission; the GitHub Release job has repository-write permission; validation has neither.
+- When ready, run the workflow again with **Publish** checked. Validation audits both dependency lockfiles, checks documentation examples in packed consumers and records a checksum of the tested tarball. Publication verifies the checksum before uploading that tarball to npm. A separate job creates the GitHub Release and version tag for the source commit.
 
 A package version already present in npm or not newer than the stable latest is rejected. A failed GitHub Release step after a successful npm publish must be repaired by manually creating the tag/release for the workflow's source SHA; do not republish that version. npm versions are immutable.
 

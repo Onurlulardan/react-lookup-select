@@ -55,6 +55,10 @@ test('robots, sitemap, generated agent guide and social image resolve', async ({
     return response.text();
   }))).join('');
   for (const path of pages) expect(allUrls).toContain('<loc>' + origin + path + '</loc>');
+  const routes = [...allUrls.matchAll(/<loc>(.*?)<\/loc>/g)].map(match => new URL(match[1]).pathname);
+  for (const route of routes) {
+    expect((await request.get(route)).status(), route).toBe(200);
+  }
   const guide = await request.get('/llms.txt');
   expect(guide.ok()).toBeTruthy();
   const links = [...(await guide.text()).matchAll(/\]\((https:\/\/[^)]+)\)/g)]
@@ -71,4 +75,20 @@ test('robots, sitemap, generated agent guide and social image resolve', async ({
   expect(png.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
   expect(png.readUInt32BE(16)).toBe(1200);
   expect(png.readUInt32BE(20)).toBe(630);
+});
+
+test('documentation content links resolve', async ({ page, request }) => {
+  const links = new Set<string>();
+  for (const path of pages.filter(path => path.startsWith('/docs/'))) {
+    await page.goto(path);
+    const targets = await page.locator('main a[href^="/"]:not([href^="//"])').evaluateAll(
+      anchors => anchors.map(anchor => anchor.getAttribute('href')!),
+    );
+    for (const target of targets) links.add(target);
+  }
+  expect(links.size).toBeGreaterThan(5);
+  for (const target of links) {
+    const response = await request.get(target.split('#')[0]);
+    expect(response.status(), target).toBe(200);
+  }
 });
